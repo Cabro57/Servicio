@@ -20,7 +20,8 @@
             <maxHistory>7</maxHistory>
         </rollingPolicy>
         <encoder>
-            <pattern>%d{yyyy-MM-dd HH:mm:ss} [%level] %msg%n</pattern>
+            <!-- Milisaniye: açılış/takılma ölçümleri saniye çözünürlüğünde okunamıyordu -->
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%level] %msg%n</pattern>
         </encoder>
     </appender>
 

@@ -13,7 +13,9 @@ import tr.cabro.servicio.model.enums.BackupMode;
 import tr.cabro.servicio.service.ServiceManager;
 import tr.cabro.servicio.i18n.AppLocale;
 import tr.cabro.servicio.settings.AppSettings;
+import tr.cabro.servicio.service.DbExecutor;
 import tr.cabro.servicio.updater.UpdateService;
+import tr.cabro.servicio.util.StartupTimer;
 
 import javax.swing.*;
 import java.awt.*;
@@ -21,6 +23,8 @@ import java.awt.event.ActionEvent;
 import java.io.File;
 import java.io.InputStream;
 import java.util.Properties;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Servicio uygulamasının çekirdek sınıfı.
@@ -44,6 +48,8 @@ public final class Servicio {
     @Getter private final UpdateService updateService;
 
     private boolean running = false;
+    /** Pencere açıldıktan sonra arka planda alınan açılış yedeği; kapanışta beklenir. */
+    private volatile CompletableFuture<Void> startupBackup;
     private String appVersion = null;
 
     /**
@@ -55,6 +61,7 @@ public final class Servicio {
      */
     public Servicio(File baseFolder, AppSplashScreen splash) {
         instance = this;
+        StartupTimer.mark("hazırlık");
 
         // ── Veri klasörü ──────────────────────────────────────────────────────
         splash.updateMessage("Klasör yapıları kontrol ediliyor...");
@@ -69,6 +76,7 @@ public final class Servicio {
         splash.updateMessage("Ayarlar yükleniyor...");
         AppSettings.init(this.dataFolder);
         AppLocale.init();
+        StartupTimer.mark("ayarlar");
 
         // ── Güncelleme kontrolü (bloklamaz) ───────────────────────────────────
         updateService = new UpdateService();
@@ -77,10 +85,12 @@ public final class Servicio {
         // ── Veritabanı ────────────────────────────────────────────────────────
         splash.updateMessage("Veritabanı bağlantısı kuruluyor...");
         DatabaseManager.initialize();
+        StartupTimer.mark("veritabanı");
 
         // ── Servisler ─────────────────────────────────────────────────────────
         splash.updateMessage("Servis yöneticileri başlatılıyor...");
         ServiceManager.initialize();
+        StartupTimer.mark("servisler");
 
         // ── Aktivite İzleyici ─────────────────────────────────────────────────
         splash.updateMessage("Arka plan işlemleri hazırlanıyor...");
@@ -96,22 +106,36 @@ public final class Servicio {
         running = true;
         logger.info("Servicio başlatılıyor (v{})...", getAppVersion());
 
-        splash.updateMessage("Yedekleme politikaları kontrol ediliyor...");
-        runBackupIfNeeded(BackupMode.ON_START, BackupMode.ON_START_AND_EXIT);
         BackupScheduler.start();
         DeviceAccessPurgeScheduler.start();
 
+        // Yazı tipi kaydı arka planda sürüyorsa burada (EDT dışında) beklenir; EDT donmaz.
+        ApplicationBootstrap.awaitUiWarmup();
+        StartupTimer.mark("ön ısıtma bekleme");
+
         EventQueue.invokeLater(() -> {
+            StartupTimer.mark("EDT sırası");
+
             // Look & Feel kurulumu
             ApplicationBootstrap.setupLookAndFeel();
+            StartupTimer.mark("görünüm");
 
             // Ana pencereyi aç
             splash.updateMessage("Arayüz hazırlanıyor...");
             frame = new MainUI();
+            StartupTimer.mark("ana pencere kurulumu");
             frame.setVisible(true);
 
             // Splash kapat
             splash.dispose();
+            StartupTimer.finish("pencere gösterimi");
+
+            // Açılış yedeği pencere açıldıktan sonra, arka planda: VACUUM INTO tutarlı bir anlık kopya
+            // aldığı için arayüzün aynı anda veritabanını kullanması güvenli (tek bağlantıyı kısa süre
+            // paylaşırlar). Önceden pencere bu yedeğin bitmesini bekliyordu; süre veriyle büyüyordu.
+            if (isBackupMode(BackupMode.ON_START, BackupMode.ON_START_AND_EXIT)) {
+                startupBackup = DbExecutor.run(() -> BackupManager.createQuietly(BackupManager.Kind.AUTO));
+            }
 
             // Periyodik sessiz güncelleme denetimi; sonuç yalnızca alt çubukta gösterilir.
             updateService.startAutomaticChecks();
@@ -138,7 +162,18 @@ public final class Servicio {
             BackupScheduler.stop();
             DeviceAccessPurgeScheduler.stop();
 
-            runBackupIfNeeded(BackupMode.ON_EXIT, BackupMode.ON_START_AND_EXIT);
+            // Açılış yedeği hâlâ sürüyorsa bitmesini bekle; havuz altından kapanıp yarım kalmasın.
+            if (startupBackup != null) {
+                try {
+                    startupBackup.get(30, TimeUnit.SECONDS);
+                } catch (Exception e) {
+                    logger.warn("Açılış yedeği kapanışta beklenemedi: {}", e.toString());
+                }
+            }
+
+            if (isBackupMode(BackupMode.ON_EXIT, BackupMode.ON_START_AND_EXIT)) {
+                BackupManager.createQuietly(BackupManager.Kind.AUTO);
+            }
 
             DatabaseManager.shutdown();
 
@@ -166,14 +201,12 @@ public final class Servicio {
         inactivityMonitor.setTimeout(ServiceManager.getAppSettingService().getAutoLockMinutes());
     }
 
-    private void runBackupIfNeeded(BackupMode... modes) {
+    private static boolean isBackupMode(BackupMode... modes) {
         BackupMode current = AppSettings.get().getBackup().getMode();
         for (BackupMode m : modes) {
-            if (current == m) {
-                BackupManager.createQuietly(BackupManager.Kind.AUTO);
-                break;
-            }
+            if (current == m) return true;
         }
+        return false;
     }
 
     public String getAppVersion() {

@@ -21,7 +21,7 @@ public class AppSplashScreen extends JWindow {
         int windowHeight = 360;
         int arcSize      = 20;
 
-        URL   imgUrl  = getClass().getResource("/background.png");
+        URL   imgUrl  = splashImage();
         JPanel backgroundPanel = getBackgroundPanel(imgUrl, arcSize);
 
         // Sol alt köşe — mesaj etiketi
@@ -38,15 +38,44 @@ public class AppSplashScreen extends JWindow {
         bottomPanel.add(lblMessage);
         backgroundPanel.add(bottomPanel, BorderLayout.SOUTH);
 
-        setBackground(new Color(0, 0, 0, 0));
-        getContentPane().setBackground(new Color(0, 0, 0, 0));
-        ((JPanel) getContentPane()).setOpaque(false);
+        // Pencere opak: yuvarlak köşeleri setShape keser. Önceden arka plan saydamdı (piksel düzeyinde
+        // saydamlık); bu Linux'ta (X11/XWayland) yazılımla çiziliyor, bileşik pencere yöneticisi
+        // olmayan masaüstlerinde ise setBackground UnsupportedOperationException atabiliyordu (açılış
+        // ekranı ana iş parçacığında kurulduğu için uygulama hiç açılmazdı).
+        Color base = new Color(38, 40, 42);
+        setBackground(base);
+        getContentPane().setBackground(base);
         getContentPane().add(backgroundPanel);
 
         setSize(windowWidth, windowHeight);
         setLocationRelativeTo(null);
-        setShape(new RoundRectangle2D.Double(
-                0, 0, windowWidth, windowHeight, arcSize, arcSize));
+        if (GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice()
+                .isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.PERPIXEL_TRANSPARENT)) {
+            setShape(new RoundRectangle2D.Double(
+                    0, 0, windowWidth, windowHeight, arcSize, arcSize));
+        }
+    }
+
+    /**
+     * Ekran ölçeğine uyan, önceden küçültülmüş açılış görseli ({@code /splash/}). Önceden 2592×1450'lik
+     * {@code background.png} her açılışta çözülüp her çizimde 640×360'a bicubic küçültülüyordu.
+     * Aynı dosyalar paketlemede {@code -splash:} ile JVM'in yerleşik açılış ekranına da verilir;
+     * Swing penceresi açılınca JVM onu kapatır, yerine aynı görüntü (artı durum mesajı) gelir.
+     */
+    private static URL splashImage() {
+        double scale = 1;
+        try {
+            scale = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice()
+                    .getDefaultConfiguration().getDefaultTransform().getScaleX();
+        } catch (Exception ignored) {
+            // Ölçek okunamazsa taban görsel kullanılır.
+        }
+        String name = scale > 1.5 ? "splash@200pct.png"
+                : scale > 1.25 ? "splash@150pct.png"
+                : scale > 1 ? "splash@125pct.png"
+                : "splash.png";
+        URL url = AppSplashScreen.class.getResource("/splash/" + name);
+        return url != null ? url : AppSplashScreen.class.getResource("/splash/splash.png");
     }
 
     private JPanel getBackgroundPanel(URL imgUrl, int arcSize) {

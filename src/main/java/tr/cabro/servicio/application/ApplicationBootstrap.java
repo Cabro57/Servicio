@@ -2,6 +2,7 @@ package tr.cabro.servicio.application;
 
 import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.fonts.roboto.FlatRobotoFont;
+import com.formdev.flatlaf.util.SystemInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tr.cabro.servicio.Servicio;
@@ -14,7 +15,9 @@ import tr.cabro.servicio.util.DataDirResolver;
 import tr.cabro.servicio.util.EdtStallMonitor;
 
 import javax.swing.*;
+import java.awt.Toolkit;
 import java.io.File;
+import java.util.concurrent.CountDownLatch;
 
 /**
  * Uygulama başlatma akışını yöneten bootstrap sınıfı.
@@ -33,6 +36,9 @@ public final class ApplicationBootstrap {
 
     private static final Logger log = LoggerFactory.getLogger(ApplicationBootstrap.class);
 
+    /** Arka plandaki arayüz ön ısıtması (yazı tipi kaydı vb.) bitince açılır. */
+    private static final CountDownLatch UI_WARMUP = new CountDownLatch(1);
+
     private ApplicationBootstrap() {}
 
     /**
@@ -50,6 +56,19 @@ public final class ApplicationBootstrap {
                     Messages.get("app.already.running.title"), JOptionPane.WARNING_MESSAGE);
             return;
         }
+
+        // Linux'ta (GNOME) sistem yazısı ~15 px, Windows'ta 12 px. FlatLaf Linux'ta 15 px'i "ölçek 1"
+        // saydığı için yazılar %25 büyürken MigLayout'taki sabit genişlikler (500!, 340!, 940...) aynı
+        // kalıyor, pencere içerikleri taşıp kesiliyordu. Bölen 12 olunca ölçek her platformda
+        // "yazı boyu / 12" olur: düzen yazıyla birlikte büyür, oranlar Windows'takiyle aynı kalır.
+        // Launcher bunu zaten ayarlar; IDE'den doğrudan Servicio.main çalışırsa diye burada da, ön ısıtma
+        // iş parçacığı FlatLaf sınıflarını yüklemeden önce ayarlanır.
+        if (SystemInfo.isLinux && System.getProperty("flatlaf.uiScale.fontSizeDivider") == null) {
+            System.setProperty("flatlaf.uiScale.fontSizeDivider", "12");
+        }
+
+        // Yazı tipi kaydı ve masaüstü ayarları açılış ekranı ve veritabanıyla paralel hazırlansın
+        startUiWarmup();
 
         // EDT'yi bekleten olayları loga yazan izleyici; ilk pencereden önce takılmalı
         EdtStallMonitor.install();
@@ -89,18 +108,58 @@ public final class ApplicationBootstrap {
     }
 
     /**
-     * FlatLaf ve font kurulumu — EDT'de çağrılmalıdır.
-     * Servicio.run() içinden çağrılır.
+     * Arayüzün EDT'de pahalı olan hazırlıklarını arka planda başlatır.
+     * <p>
+     * İlk {@code registerFont} çağrısı Java'ya sistemdeki TÜM yazı tiplerini açtırır (Windows'ta ~0,5 sn,
+     * Linux'ta fontconfig ve yüklü yazı tipi sayısına göre daha fazla). Bu iş önceden EDT'de
+     * {@link #setupLookAndFeel} içinde yapılıyor, ana pencere açılırken arayüz donuyordu. Artık açılış
+     * ekranı ve veritabanı hazırlığıyla paralel yürür; {@link #awaitUiWarmup} ile beklenir.
+     */
+    private static void startUiWarmup() {
+        Thread t = new Thread(() -> {
+            try {
+                long t0 = System.nanoTime();
+                FlatRobotoFont.install();
+                long t1 = System.nanoTime();
+                // Linux: FlatLaf yazı boyunu/ölçeği GNOME masaüstü ayarlarından okur (LinuxFontPolicy).
+                // İlk okuma XSETTINGS/masaüstü özelliklerini yükler; EDT yerine burada yapılır.
+                if (SystemInfo.isLinux) {
+                    Toolkit tk = Toolkit.getDefaultToolkit();
+                    tk.getDesktopProperty("gnome.Net/FontName");
+                    tk.getDesktopProperty("gnome.Xft/DPI");
+                }
+                long t2 = System.nanoTime();
+                log.info("Arayüz ön ısıtması tamam: yazı tipleri {} ms, masaüstü ayarları {} ms",
+                        (t1 - t0) / 1_000_000, (t2 - t1) / 1_000_000);
+            } catch (Throwable e) {
+                // Ön ısıtma yalnızca hız içindir; başarısız olursa arayüz varsayılan yazı tipiyle açılır.
+                log.warn("Arayüz ön ısıtması başarısız oldu", e);
+            } finally {
+                UI_WARMUP.countDown();
+            }
+        }, "servicio-ui-warmup");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /**
+     * Ön ısıtmanın bitmesini bekler. Başlatma iş parçacığından, EDT'ye arayüz kurulumu gönderilmeden
+     * önce çağrılır (EDT'de beklenmez). Ön ısıtma {@link #launch} başında başlatılır; hata durumunda da
+     * {@code finally} ile serbest bırakıldığı için sonsuza kadar beklemez.
+     */
+    public static void awaitUiWarmup() {
+        try {
+            UI_WARMUP.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /**
+     * FlatLaf kurulumu — EDT'de çağrılmalıdır.
+     * Servicio.run() içinden, {@link #awaitUiWarmup} sonrasında çağrılır; yazı tipleri o sırada kayıtlıdır.
      */
     public static void setupLookAndFeel() {
-        // Linux'ta (GNOME) sistem yazısı ~15 px, Windows'ta 12 px. FlatLaf Linux'ta 15 px'i "ölçek 1"
-        // saydığı için yazılar %25 büyürken MigLayout'taki sabit genişlikler (500!, 340!, 940...) aynı
-        // kalıyor, pencere içerikleri taşıp kesiliyordu. Bölen 12 olunca ölçek her platformda
-        // "yazı boyu / 12" olur: düzen yazıyla birlikte büyür, oranlar Windows'takiyle aynı kalır.
-        if (com.formdev.flatlaf.util.SystemInfo.isLinux && System.getProperty("flatlaf.uiScale.fontSizeDivider") == null) {
-            System.setProperty("flatlaf.uiScale.fontSizeDivider", "12");
-        }
-        FlatRobotoFont.install();
         FlatLaf.registerCustomDefaultsSource("themes");
         FlatLaf.setPreferredFontFamily(FlatRobotoFont.FAMILY);
         FlatLaf.setPreferredLightFontFamily(FlatRobotoFont.FAMILY_LIGHT);

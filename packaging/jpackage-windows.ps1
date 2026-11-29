@@ -135,6 +135,8 @@ if (Test-Path $appInput) { Remove-Item $appInput -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $appInput | Out-Null
 Copy-Item $jar "$appInput\servicio.jar"
 Copy-Item "$root\target\libs" "$appInput\libs" -Recurse
+# JVM'in yerleşik açılış ekranı görselleri (ekran ölçeğine göre splash@125pct.png vb. seçilir)
+Copy-Item "$root\src\main\resources\splash\*.png" $appInput
 
 # ── 5) jpackage çalıştır ────────────────────────────────────────────────
 $dist = "$root\packaging\dist"
@@ -151,7 +153,10 @@ $jpArgs = @(
     "--app-version", $appVersion,
     "--vendor", "Cabro",
     "--main-jar", "servicio.jar",
-    "--main-class", "tr.cabro.servicio.Launcher"
+    "--main-class", "tr.cabro.servicio.Launcher",
+    # Görsel, JVM sınıf yüklemeye başlamadan ekrana gelir; Swing açılış ekranı açılınca kapanır.
+    # Tek tırnak: $APPDIR PowerShell değişkeni değil, jpackage başlatıcısının yer tutucusu.
+    "--java-options", '-splash:$APPDIR\splash.png'
 )
 if (Test-Path $icon) { $jpArgs += @("--icon", $icon) }
 if ($Type -ne "app-image") {

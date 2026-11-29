@@ -21,11 +21,18 @@ import tr.cabro.servicio.database.mapper.SQLiteDateTimeMapper;
 import java.io.File;
 import java.math.BigDecimal;
 import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.Statement;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.Enumeration;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class DatabaseManager {
 
@@ -46,6 +53,9 @@ public class DatabaseManager {
 
             boolean isFirstRun = !dbFile.exists();
             String dbPath = dbFile.getAbsolutePath();
+
+            // Native kütüphane her açılışta geçici klasöre çıkarılmasın (ilk bağlantıdan önce olmalı)
+            SqliteNativeLibrary.prepare(Servicio.getInstance().getDataFolder());
 
             // 2. HikariCP Ayarları (SQLite Odaklı)
             HikariConfig config = new HikariConfig();
@@ -76,6 +86,16 @@ public class DatabaseManager {
                 jdbi.registerColumnMapper(LocalDateTime.class, new SQLiteDateTimeMapper());
                 jdbi.registerColumnMapper(LocalDate.class, new SQLiteDateMapper());
                 jdbi.registerColumnMapper(BigDecimal.class, new SQLiteBigDecimalMapper());
+            }
+
+            // 3. Şema zaten güncelse Flyway'i hiç yükleme (bkz. bundledSchemaVersion)
+            if (!isFirstRun) {
+                Integer bundled = bundledSchemaVersion();
+                if (bundled != null && bundled.equals(appliedSchemaVersion())) {
+                    latestSchemaVersion = String.valueOf(bundled);
+                    Servicio.getLogger().info("Veritabanı şeması güncel (v{}), migration denetimi atlandı.", bundled);
+                    return;
+                }
             }
 
             // 4. Migration (Flyway) ve migration öncesi yedek
@@ -109,6 +129,69 @@ public class DatabaseManager {
         } catch (Exception e) {
             Servicio.getLogger().error("Veritabanı başlatma hatası", e);
             throw new RuntimeException(e);
+        }
+    }
+
+    /** {@code db/migration/V<n>__*.sql} adlarıyla birebir eşleşir. */
+    private static final Pattern MIGRATION_FILE = Pattern.compile("V(\\d+)__.+\\.sql");
+    private static final String MIGRATION_DIR = "db/migration/";
+
+    /**
+     * Uygulama jar'ındaki en yüksek migration sürümü. Flyway'in kendisi her açılışta ~550 ms harcıyor
+     * (sınıf yükleme + classpath taraması + info/migrate); şema güncelken bu süre boşa gidiyordu.
+     * <p>
+     * {@code null} döner (ve Flyway her zamanki gibi tam çalışır) şu durumlarda:
+     * <ul>
+     *   <li>jar dışından (IDE, {@code target/classes}) çalışılıyorsa: geliştirmede Flyway'in checksum
+     *       doğrulaması devrede kalsın,</li>
+     *   <li>klasörde {@code V<tamsayı>__} kalıbına uymayan bir .sql varsa (ör. {@code V31_1__}, {@code R__}):
+     *       sürüm karşılaştırması güvenilir olmaz,</li>
+     *   <li>jar okunamazsa.</li>
+     * </ul>
+     */
+    private static Integer bundledSchemaVersion() {
+        try {
+            var source = DatabaseManager.class.getProtectionDomain().getCodeSource();
+            if (source == null) return null;
+            File jarFile = new File(source.getLocation().toURI());
+            if (!jarFile.isFile()) return null;
+
+            int max = -1;
+            try (JarFile jar = new JarFile(jarFile)) {
+                Enumeration<JarEntry> entries = jar.entries();
+                while (entries.hasMoreElements()) {
+                    String name = entries.nextElement().getName();
+                    if (!name.startsWith(MIGRATION_DIR) || name.length() == MIGRATION_DIR.length()) continue;
+                    String file = name.substring(MIGRATION_DIR.length());
+                    if (file.endsWith("/")) continue;
+                    Matcher m = MIGRATION_FILE.matcher(file);
+                    if (!m.matches()) return null;
+                    max = Math.max(max, Integer.parseInt(m.group(1)));
+                }
+            }
+            return max >= 0 ? max : null;
+        } catch (Exception e) {
+            Servicio.getLogger().debug("Paketteki migration sürümü okunamadı; Flyway tam çalışacak.", e);
+            return null;
+        }
+    }
+
+    /**
+     * Veritabanına başarıyla uygulanmış en yüksek migration sürümü. Başarısız kalmış bir migration
+     * kaydı varsa ya da tablo okunamazsa {@code null}: Flyway durumu kendisi ele alsın.
+     */
+    private static Integer appliedSchemaVersion() {
+        String sql = "SELECT CASE WHEN EXISTS (SELECT 1 FROM flyway_schema_history WHERE success = 0) THEN NULL "
+                + "ELSE (SELECT MAX(CAST(version AS INTEGER)) FROM flyway_schema_history "
+                + "WHERE success = 1 AND version IS NOT NULL) END";
+        try (Connection conn = dataSource.getConnection();
+             Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery(sql)) {
+            if (!rs.next()) return null;
+            int v = rs.getInt(1);
+            return rs.wasNull() ? null : v;
+        } catch (SQLException e) {
+            return null;
         }
     }
 

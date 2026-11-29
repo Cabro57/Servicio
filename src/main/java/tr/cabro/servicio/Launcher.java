@@ -1,6 +1,7 @@
 package tr.cabro.servicio;
 
 import tr.cabro.servicio.util.DataDirResolver;
+import tr.cabro.servicio.util.StartupTimer;
 
 import java.io.File;
 
@@ -19,9 +20,10 @@ public final class Launcher {
     private Launcher() {}
 
     public static void main(String[] args) {
+        StartupTimer.begin(); // logger'sız; açılış süresi ölçümü burada başlar
         File baseFolder = DataDirResolver.resolveBaseFolder();
         System.setProperty("servicio.baseDir", baseFolder.getAbsolutePath());
-        // Linux'ta UI ölçeği "yazı boyu / 12" olsun (bkz. ApplicationBootstrap.setupLookAndFeel).
+        // Linux'ta UI ölçeği "yazı boyu / 12" olsun (bkz. ApplicationBootstrap.launch).
         // FlatLaf/UIScale sınıfları ilk kez yüklenmeden önce ayarlanır.
         if (System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("linux")
                 && System.getProperty("flatlaf.uiScale.fontSizeDivider") == null) {

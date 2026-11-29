@@ -50,6 +50,8 @@ rm -rf "$APP_INPUT"
 mkdir -p "$APP_INPUT"
 cp "$JAR" "$APP_INPUT/servicio.jar"
 cp -r "$ROOT/target/libs" "$APP_INPUT/libs"
+# JVM'in yerleşik açılış ekranı görselleri (ekran ölçeğine göre splash@200pct.png vb. seçilir)
+cp "$ROOT"/src/main/resources/splash/*.png "$APP_INPUT/"
 
 DIST="$ROOT/packaging/dist"
 mkdir -p "$DIST"
@@ -73,6 +75,7 @@ jpackage \
     --vendor "Cabro" \
     --main-jar servicio.jar \
     --main-class tr.cabro.servicio.Launcher \
+    --java-options '-splash:$APPDIR/splash.png' \
     "${SHORTCUT_ARGS[@]}" \
     "${ICON_ARGS[@]}"
 
