@@ -100,6 +100,14 @@ public class AppSettingService {
         setBoolean(SettingKeys.MENU_SHOW_PRODUCTS, value);
     }
 
+    public String getImeiApiKey() {
+        return getString(SettingKeys.IMEI_API_KEY, "").trim();
+    }
+
+    public void setImeiApiKey(String key) {
+        setString(SettingKeys.IMEI_API_KEY, key == null ? "" : key.trim());
+    }
+
     // ── Genel erişim ──────────────────────────────────────────────────────────
 
     public String getString(String key, String defaultValue) {

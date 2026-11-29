@@ -65,6 +65,15 @@ public interface DeviceRepository extends SqlObject {
     @SqlQuery(BASE_SELECT + "WHERE d.serial_no = :serialNo")
     Optional<Device> findBySerialNo(@Bind("serialNo") String serialNo);
 
+    /**
+     * Aynı TAC'li (IMEI'nin ilk 8 hanesi = model kodu) en son kaydedilmiş, modeli dolu cihaz.
+     * Yeni bir IMEI okutulduğunda tür/marka/modeli dükkânın kendi geçmişinden önermek için.
+     */
+    @SqlQuery(BASE_SELECT + "WHERE substr(d.serial_no, 1, 8) = :tac AND length(d.serial_no) = 15 " +
+            "AND d.is_deleted = 0 AND d.model IS NOT NULL AND TRIM(d.model) <> '' " +
+            "ORDER BY d.created_at DESC LIMIT 1")
+    Optional<Device> findLatestByTac(@Bind("tac") String tac);
+
     @SqlQuery(BASE_SELECT + "ORDER BY d.created_at DESC")
     List<Device> findAll();
 

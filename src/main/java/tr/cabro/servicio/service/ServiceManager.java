@@ -4,6 +4,7 @@ import lombok.Getter;
 import org.jdbi.v3.core.Jdbi;
 import tr.cabro.servicio.database.DatabaseManager;
 import tr.cabro.servicio.database.repository.*;
+import tr.cabro.servicio.service.imei.ImeiLookupService;
 
 public final class ServiceManager {
 
@@ -31,6 +32,7 @@ public final class ServiceManager {
     @Getter private static ExchangeRateManager exchangeRateManager;
     @Getter private static PaymentService paymentService;
     @Getter private static SaleService saleService;
+    @Getter private static ImeiLookupService imeiLookupService;
 
     public static void initialize() {
         Jdbi jdbi = DatabaseManager.getJdbi();
@@ -93,6 +95,7 @@ public final class ServiceManager {
         deviceTransactionService = new DeviceTransactionService(deviceTransactionRepo);
         deviceLoanService = new DeviceLoanService(jdbi.onDemand(tr.cabro.servicio.database.repository.DeviceLoanRepository.class));
         exchangeRateManager = new ExchangeRateManager(exchangeRateRepo);
+        imeiLookupService = new ImeiLookupService(deviceService, appSettingService);
 
         // Eski Device.password verisini yeni tabloya bir kerelik taşı (idempotent — bkz. servis içi yorum)
         deviceAccessCredentialService.migrateLegacyDevicePasswords(deviceRepo, serviceRepo);

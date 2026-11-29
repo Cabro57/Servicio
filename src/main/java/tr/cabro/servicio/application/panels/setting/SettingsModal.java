@@ -128,6 +128,9 @@ public class SettingsModal extends JPanel {
         page("Sistem", "Güvenlik", "Ekran kilidi, kilit PIN'i ve cihaz erişim bilgilerinin saklanma süresi.", "shield-user.svg",
                 "kilit ekran şifre pin değiştir desen erişim güvenlik",
                 SettingsSecurityPanel::new);
+        page("Sistem", "IMEI Sorgusu", "IMEI'den marka ve model bulma; çevrimiçi sorgu için API anahtarı.", "barcode.svg",
+                "imei tac model marka sorgu api anahtar imeidb çevrimiçi otomatik doldur",
+                SettingsImeiPanel::new);
         page("Sistem", "Yedekleme", "Veritabanı yedekleri, otomatik yedekleme ve geri yükleme.", "database-backup.svg",
                 "yedek yedekleme geri yükle klasör veritabanı",
                 SettingsDatabasePanel::new);

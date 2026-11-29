@@ -58,6 +58,11 @@ public class DeviceService {
         return DbExecutor.supply(() -> deviceRepository.findBySerialNo(serialNo));
     }
 
+    /** Aynı TAC'li (IMEI'nin ilk 8 hanesi) en son kayıtlı cihaz; bkz. {@link DeviceRepository#findLatestByTac}. */
+    public CompletableFuture<Optional<Device>> getLatestByTac(String tac) {
+        return DbExecutor.supply(() -> deviceRepository.findLatestByTac(tac));
+    }
+
     public CompletableFuture<List<Device>> getAll() {
         return DbExecutor.supply(deviceRepository::findAll);
     }

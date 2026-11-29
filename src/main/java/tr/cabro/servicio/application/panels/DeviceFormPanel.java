@@ -17,6 +17,8 @@ import tr.cabro.servicio.model.enums.CustomerType;
 import tr.cabro.servicio.model.enums.ServiceStatus;
 import tr.cabro.servicio.service.DeviceDictionaryManager;
 import tr.cabro.servicio.service.ServiceManager;
+import tr.cabro.servicio.service.imei.ImeiLookupService;
+import tr.cabro.servicio.util.Imei;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
@@ -28,6 +30,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Cihaz bilgilerini (IMEI/seri no, tür, marka, model, aksesuar) yöneten bağımsız panel.
@@ -42,6 +45,8 @@ import java.util.Objects;
  *       sonuç (kayıtlı cihaz, servis sayısı, son müşteri, açık servis) alanın altında yazılır.</li>
  *   <li>15 hanelik rakam dizisinin Luhn kontrol hanesi tutmuyorsa uyarı verir; kaydı engellemez
  *       (alan seri numarası da olabilir).</li>
+ *   <li>Geçerli IMEI sistemde yoksa marka/model {@link ImeiLookupService} ile aranır (aynı TAC'li
+ *       kayıtlı cihaz, sonra çevrimiçi servis) ve model alanı boşsa form doldurulur.</li>
  * </ul>
  * Seçili müşterinin daha önce getirdiği cihazlar alanın üstünde tıklanabilir çipler olarak durur.
  * <p>
@@ -280,9 +285,11 @@ public class DeviceFormPanel extends JPanel {
                 showStatus("icons/circle-check.svg", "Sistemde kayıtlı: " + describe(device) + ". Bilgiler dolduruldu.",
                         "$Servicio.successColor");
                 loadDeviceHistory(device, token);
-            } else if (serial.matches("\\d{15}") && !isValidImei(serial)) {
+            } else if (serial.matches("\\d{15}") && !Imei.isValid(serial)) {
                 showStatus("icons/triangle-alert.svg",
                         "Sistemde yok. IMEI kontrol hanesi tutmuyor; rakamları tekrar kontrol edin.", "$Servicio.warningColor");
+            } else if (Imei.isValid(serial)) {
+                lookupModelByImei(serial, token);
             } else {
                 showStatus("icons/circle-dashed.svg", "Sistemde kayıtlı değil; yeni cihaz olarak kaydedilecek.",
                         "$Label.disabledForeground");
@@ -337,19 +344,103 @@ public class DeviceFormPanel extends JPanel {
         return status != null && status != ServiceStatus.DELIVERED && status != ServiceStatus.RETURN;
     }
 
-    /** IMEI'nin son hanesi Luhn algoritmasıyla hesaplanan kontrol hanesidir. */
-    static boolean isValidImei(String imei) {
-        if (imei == null || !imei.matches("\\d{15}")) return false;
-        int sum = 0;
-        for (int i = 0; i < 15; i++) {
-            int d = imei.charAt(14 - i) - '0';
-            if (i % 2 == 1) {
-                d *= 2;
-                if (d > 9) d -= 9;
+    // -------------------------------------------------------------------------
+    // IMEI'den marka/model bulma
+    // -------------------------------------------------------------------------
+
+    /**
+     * Sistemde olmayan geçerli bir IMEI için marka/modeli arar: önce aynı TAC'li kayıtlı cihaz,
+     * sonra (anahtar girilmişse) çevrimiçi servis. Yalnızca boş alanlar doldurulur; operatörün
+     * yazdığı tür/marka/model ezilmez.
+     */
+    private void lookupModelByImei(String imei, int token) {
+        ImeiLookupService lookup = ServiceManager.getImeiLookupService();
+        showStatus("icons/loader.svg", "Sistemde kayıtlı değil; IMEI'den model aranıyor…", "$Label.disabledForeground");
+        lookup.lookup(imei).whenComplete((match, ex) -> SwingUtilities.invokeLater(() -> {
+            if (token != searchToken) return;
+            String newDevice = "Sistemde kayıtlı değil; yeni cihaz olarak kaydedilecek.";
+            if (ex != null) {
+                String reason = ImeiLookupService.userMessage(ex);
+                if (reason == null) Servicio.getLogger().error("IMEI model sorgusu başarısız", ex);
+                showStatus("icons/triangle-alert.svg", newDevice,
+                        reason != null ? reason : "IMEI'den model bulunamadı; bilgileri elle girin.", "$Servicio.warningColor");
+            } else if (match == null || match.isEmpty()) {
+                showStatus("icons/circle-dashed.svg", newDevice,
+                        lookup.isOnlineEnabled() ? "IMEI'den model bulunamadı; bilgileri elle girin."
+                                : "Aynı model daha önce girilmemiş. Çevrimiçi IMEI sorgusu Ayarlar > IMEI Sorgusu'ndan açılabilir.",
+                        "$Label.disabledForeground");
+            } else {
+                applyImeiMatch(match.get(), token);
             }
-            sum += d;
+        }));
+    }
+
+    private void applyImeiMatch(ImeiLookupService.Match match, int token) {
+        String name = (nullToEmpty(match.brand()) + " " + nullToEmpty(match.model())).trim();
+        String origin = match.source() == ImeiLookupService.Source.LOCAL
+                ? "Aynı model daha önce girilmiş (IMEI'nin ilk 8 hanesi eşleşti)"
+                : "Çevrimiçi IMEI sorgusu";
+
+        // Model alanı boşsa operatör cihaz bilgisine henüz dokunmamıştır: model ve marka IMEI'den
+        // gelir, tür seçilmemişse o da. Marka listesi yüklenince ilk markayı kendiliğinden seçtiği
+        // için "marka boş mu" bakılamaz; model alanı tek güvenilir işaret. Model yazılmışsa hiçbir
+        // alan ezilmez, sonuç yalnızca öneri olarak yazılır.
+        boolean filled = modelField.getText().trim().isEmpty() && match.model() != null;
+        List<String> notes = new ArrayList<>();
+        if (filled) {
+            isPopulating = true;
+            try {
+                modelField.setText(match.model());
+                DeviceType type = (DeviceType) deviceTypeCombo.getSelectedItem();
+                if (type == null) {
+                    type = match.device() != null && match.device().getDeviceType() != null
+                            ? typeById(match.device().getDeviceType().getId())
+                            : findType(match.isTablet() ? new String[]{"tablet"} : new String[]{"telefon", "phone"});
+                    if (type != null) deviceTypeCombo.setSelectedItem(type);
+                    else notes.add("cihaz türünü seçin");
+                }
+                if (type != null && match.brand() != null) {
+                    DeviceBrand brand = match.device() != null ? match.device().getBrand() : null;
+                    String brandName = match.brand();
+                    loadBrands(type, brand, brandName, () -> {
+                        // Bulunamayan marka yerine listenin ilk markası sessizce kayda geçmesin.
+                        brandCombo.setSelectedItem(null);
+                        if (token == searchToken) {
+                            showStatus("icons/triangle-alert.svg", name + ": model dolduruldu, marka seçilmedi.",
+                                    "\"" + brandName + "\" markası bu türde yok; Ayarlar > Cihazlar'dan ekleyin ya da listeden seçin.",
+                                    "$Servicio.warningColor");
+                        }
+                    });
+                }
+                clearErrors();
+            } finally {
+                isPopulating = false;
+            }
         }
-        return sum % 10 == 0;
+
+        String title = filled ? name + " dolduruldu; kontrol edin." : "IMEI'ye göre cihaz: " + name + ".";
+        String detail = origin + " · sistemde kayıtlı değil, yeni cihaz olarak kaydedilecek"
+                + (notes.isEmpty() ? "" : " · " + String.join(", ", notes));
+        showStatus("icons/circle-check.svg", title, detail, "$Servicio.successColor");
+    }
+
+    private DeviceType typeById(Long id) {
+        for (int i = 0; i < deviceTypeModel.getSize(); i++) {
+            DeviceType t = deviceTypeModel.getElementAt(i);
+            if (Objects.equals(t.getId(), id)) return t;
+        }
+        return null;
+    }
+
+    /** Adında verilen parçalardan biri geçen ilk cihaz türü. */
+    private DeviceType findType(String... keywords) {
+        java.util.Locale tr = java.util.Locale.forLanguageTag("tr");
+        for (int i = 0; i < deviceTypeModel.getSize(); i++) {
+            DeviceType t = deviceTypeModel.getElementAt(i);
+            String name = t.getName() == null ? "" : t.getName().toLowerCase(tr);
+            for (String k : keywords) if (name.contains(k)) return t;
+        }
+        return null;
     }
 
     private void showStatus(String icon, String text, String colorKey) {
@@ -459,17 +550,34 @@ public class DeviceFormPanel extends JPanel {
      * @param brandToSelect  Yükleme tamamlandığında seçilecek marka; null ise ilk eleman seçilir.
      */
     private void loadBrands(DeviceType type, DeviceBrand brandToSelect) {
+        loadBrands(type, brandToSelect, null, null);
+    }
+
+    /**
+     * @param brandName   {@code brandToSelect} yoksa adla seçim (IMEI sorgusundan gelen marka); büyük/küçük harf duyarsız
+     * @param onNotFound  istenen marka bu türün listesinde yoksa çağrılır (EDT'de)
+     */
+    private void loadBrands(DeviceType type, DeviceBrand brandToSelect, String brandName, Runnable onNotFound) {
         brandModel.removeAllElements();
         if (type == null) return;
 
         dictionaryManager.getBrandsByTypeId(type.getId()).thenAccept(brands -> {
             SwingUtilities.invokeLater(() -> {
                 brands.forEach(brandModel::addElement);
+                Optional<DeviceBrand> match = Optional.empty();
                 if (brandToSelect != null) {
-                    brands.stream()
+                    match = brands.stream()
                             .filter(b -> b.getId().equals(brandToSelect.getId()))
-                            .findFirst()
-                            .ifPresent(brandCombo::setSelectedItem);
+                            .findFirst();
+                }
+                if (match.isEmpty() && brandName != null) {
+                    match = brands.stream()
+                            .filter(b -> b.getName() != null && b.getName().trim().equalsIgnoreCase(brandName.trim()))
+                            .findFirst();
+                }
+                match.ifPresent(brandCombo::setSelectedItem);
+                if (match.isEmpty() && (brandToSelect != null || brandName != null) && onNotFound != null) {
+                    onNotFound.run();
                 }
             });
         }).exceptionally(ex -> {

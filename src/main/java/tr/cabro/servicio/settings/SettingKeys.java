@@ -24,5 +24,8 @@ public final class SettingKeys {
     /** Ana menüde "Ürünler" öğesi görünsün mü (sadece servis yapan dükkanlar kapatabilir). */
     public static final String MENU_SHOW_PRODUCTS = "menu.show_products";
 
+    /** Çevrimiçi IMEI sorgusu (imeidb.xyz) API anahtarı; boşsa yalnızca dükkânın kendi kayıtlarına bakılır. */
+    public static final String IMEI_API_KEY = "imei.api_key";
+
     private SettingKeys() {}
 }
