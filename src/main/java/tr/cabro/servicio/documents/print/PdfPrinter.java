@@ -1,5 +1,6 @@
 package tr.cabro.servicio.documents.print;
 
+import com.formdev.flatlaf.util.SystemInfo;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.printing.Orientation;
@@ -17,6 +18,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -95,8 +97,20 @@ public final class PdfPrinter {
 
     /** Engelleyerek yazdırır; {@link #printAsync} dışında yalnızca zaten arka plandaysa kullanılmalı. */
     public static String print(File pdf, Role role, String jobName) throws IOException, PrinterException {
-        PrintService service = resolve(configuredPrinter(role));
         int copies = configuredCopies(role);
+        if (SystemInfo.isLinux && CupsPrinter.isAvailable()) {
+            // Linux'ta Java'nın yazdırma yığını (PSPrinterJob → PostScript → IPP) CUPS 2.4+ ve
+            // sürücüsüz/termal kuyruklarda hata verebiliyor; PDF görüntüleyicinin yaptığı gibi
+            // PDF'i doğrudan CUPS'a veriyoruz, dönüştürmeyi CUPS'un kendi filtreleri yapıyor.
+            // Boş yazıcı adı: lp -d verilmeden CUPS varsayılan kuyruğu kullanır.
+            String name = configuredPrinter(role);
+            boolean useDefault = name == null || name.isBlank();
+            CupsPrinter.print(pdf, useDefault ? null : name, jobName, copies);
+            String shown = useDefault ? Objects.requireNonNullElse(defaultPrinterName(), "Sistem varsayılanı") : name;
+            log.info("Yazdırıldı (CUPS lp): {} → {} ({} kopya)", jobName, shown, copies);
+            return shown;
+        }
+        PrintService service = resolve(configuredPrinter(role));
         try (PDDocument document = Loader.loadPDF(pdf)) {
             // dpi 0: vektörel gönderim (rasterleştirme yok); center false: sayfa kağıdın başına oturur,
             // kenar boşlukları PDF'in içinde zaten var.
