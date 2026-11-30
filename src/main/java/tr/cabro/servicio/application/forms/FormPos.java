@@ -180,10 +180,13 @@ public class FormPos extends Form {
 
     @Override
     public void formOpen() {
-        loadProducts();
-        // Başka ekranda eklenen müşteri de görünsün. formInit AllForms'ta invokeLater ile
-        // koşabildiği için ilk açılışta combo henüz kurulmamış olabilir; o yükü formInit yapar.
-        if (customerCombo != null) loadCustomers();
+        // Başka ekranda eklenen ürün/müşteri de görünsün. formInit AllForms'ta invokeLater ile
+        // koştuğu için ilk açılışta arayüz henüz kurulmamış olur; o yüklemeyi formInit yapar
+        // (eskiden ürünler ilk açılışta iki kez okunuyordu).
+        if (customerCombo != null) {
+            loadProducts();
+            loadCustomers();
+        }
         SwingUtilities.invokeLater(() -> barcodeField.requestFocusInWindow());
     }
 
@@ -1053,14 +1056,25 @@ public class FormPos extends Form {
     /**
      * Ödeme düğmesi: yöntem adı ve kısayolu iki satırda; yöntemi renginden de tanınsın diye
      * zemin, yöntemin anlam renginden hafif bir tonla boyanır (metin ön plan rengiyle kalır).
+     * <p>
+     * İki satır HTML ile değil, düğmenin içine MigLayout ile dizilmiş etiketlerle kurulur: HTML
+     * metin her düğme için ayrı bir belge + CSS yerleşimi kuruyordu ve POS açılışını belirgin
+     * uzatıyordu (Linux müşteri logu).
      */
     private JButton createPaymentButton(String label, String iconPath, int keyCode, Color accent,
                                         String description, Runnable action) {
         String key = KeyEvent.getKeyText(keyCode);
-        JButton button = new JButton("<html><center><b>" + label + "</b><br><small>" + key + "</small></center></html>",
-                new Ikon(iconPath, 1.2f));
+        JButton button = new PaymentButton();
+        button.setLayout(new MigLayout("insets 0, gap 0, align center center", "[]8[center]", "[]0[]"));
+        JLabel title = new JLabel(label);
+        title.putClientProperty(FlatClientProperties.STYLE, "font: bold +3");
+        JLabel shortcut = new JLabel(key);
+        shortcut.putClientProperty(FlatClientProperties.STYLE, "font: +1");
+        button.add(new JLabel(new Ikon(iconPath, 1.2f)), "spany 2, aligny center");
+        button.add(title, "wrap");
+        button.add(shortcut);
         String tint = SemanticColor.hex(accent);
-        button.putClientProperty(FlatClientProperties.STYLE, "arc: 12; margin: 12,8,12,8; font: +3;"
+        button.putClientProperty(FlatClientProperties.STYLE, "arc: 12; margin: 12,8,12,8;"
                 + " background: fade(" + tint + ", 18%); hoverBackground: fade(" + tint + ", 28%);"
                 + " pressedBackground: fade(" + tint + ", 38%); borderColor: fade(" + tint + ", 55%)");
         button.setToolTipText(label + " (" + key + ") — " + description);
@@ -1072,6 +1086,30 @@ public class FormPos extends Form {
         });
         paymentButtons.add(button);
         return button;
+    }
+
+    /**
+     * İçeriği metin/ikon yerine alt bileşenlerden oluşan düğme. Düğme arayüzü (ButtonUI) boyutu
+     * yalnızca metin ve ikondan hesaplar, alt bileşenleri görmez; boyut bu yüzden yerleşimden
+     * alınır (kenarlık + margin içeride sayılır). Etiketler fare olayı dinlemediği için tıklama
+     * düğmeye gider; etkin/devre dışı hali etiketlere de yansıtılır.
+     */
+    private static final class PaymentButton extends JButton {
+        @Override
+        public Dimension getPreferredSize() {
+            return isPreferredSizeSet() || getLayout() == null ? super.getPreferredSize() : getLayout().preferredLayoutSize(this);
+        }
+
+        @Override
+        public Dimension getMinimumSize() {
+            return isMinimumSizeSet() || getLayout() == null ? super.getMinimumSize() : getLayout().minimumLayoutSize(this);
+        }
+
+        @Override
+        public void setEnabled(boolean enabled) {
+            super.setEnabled(enabled);
+            for (Component child : getComponents()) child.setEnabled(enabled);
+        }
     }
 
     // =========================================================================
@@ -1398,11 +1436,16 @@ public class FormPos extends Form {
         customerService.getAll().thenAccept(customers -> SwingUtilities.invokeLater(() -> {
             // Yeniden doldururken combo'nun ara seçimleri sepete yazılmasın; sonra seçili
             // sepetin müşterisi id ile yeniden seçilir.
+            // Model tek seferde kurulup takılır: addItem ile tek tek eklemek her öğede combo'nun
+            // düzenleyicisini yeniden kuruyordu; AutoCompleteDocument de her seferinde tüm listeyi
+            // tarıyordu (müşteri sayısının karesi kadar iş — yavaş makinede POS açılışı saniyeler).
             syncingControls = true;
             try {
-                customerCombo.removeAllItems();
-                customerCombo.addItem(null);
-                for (Customer c : customers) customerCombo.addItem(c);
+                DefaultComboBoxModel<Customer> model = new DefaultComboBoxModel<>();
+                model.addElement(null);
+                model.addAll(customers);
+                model.setSelectedItem(null);
+                customerCombo.setModel(model);
                 Cart cart = cart();
                 customerCombo.setSelectedItem(cart != null ? findCustomerInCombo(cart.customer) : null);
             } finally {
