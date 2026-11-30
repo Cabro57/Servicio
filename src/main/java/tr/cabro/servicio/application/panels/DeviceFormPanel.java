@@ -484,8 +484,14 @@ public class DeviceFormPanel extends JPanel {
             JButton more = pillButton("+" + (suggestedDevices.size() - shown));
             more.setToolTipText("Diğer cihazlar");
             more.addActionListener(e -> {
+                // Çipler en son cihazlardır (gelen sırayla); menüdeki geri kalanlar uzun olabildiği için
+                // ada göre A'dan Z'ye (Türkçe sıralama), aynı adlılar seri numarasına göre dizilir.
+                java.text.Collator collator = java.text.Collator.getInstance(java.util.Locale.forLanguageTag("tr"));
+                List<Device> rest = new java.util.ArrayList<>(suggestedDevices.subList(shown, suggestedDevices.size()));
+                rest.sort(java.util.Comparator.comparing((Device d) -> shortName(d), collator)
+                        .thenComparing(d -> nullToEmpty(d.getSerialNo()), collator));
                 JPopupMenu menu = new JPopupMenu();
-                for (Device d : suggestedDevices.subList(shown, suggestedDevices.size())) {
+                for (Device d : rest) {
                     JMenuItem item = new JMenuItem(shortName(d) + (d.getSerialNo() != null ? "   " + d.getSerialNo() : ""));
                     item.addActionListener(ev -> chooseSuggested(d));
                     menu.add(item);
