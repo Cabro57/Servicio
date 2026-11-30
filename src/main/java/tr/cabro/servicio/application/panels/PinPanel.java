@@ -10,6 +10,8 @@ import tr.cabro.servicio.application.component.AmbientLights;
 import tr.cabro.servicio.application.system.Form;
 import tr.cabro.servicio.application.system.FormManager;
 import tr.cabro.servicio.application.utils.Ikon;
+import tr.cabro.servicio.application.utils.ScaledImageIcon;
+import tr.cabro.servicio.util.ProfileImageStore;
 import tr.cabro.servicio.i18n.AppLocale;
 import tr.cabro.servicio.model.Business;
 import tr.cabro.servicio.model.User;
@@ -22,7 +24,6 @@ import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.io.File;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -210,17 +211,20 @@ public class PinPanel extends Form {
         String name = business != null && business.getBusinessName() != null && !business.getBusinessName().isBlank()
                 ? business.getBusinessName() : "Servicio";
         businessName.setText(name);
-        Icon icon = null;
-        if (business != null && business.getLogoPath() != null && !business.getLogoPath().isBlank()) {
-            File file = new File(new File(Servicio.getInstance().getDataFolder(), "logos"), business.getLogoPath());
-            if (file.isFile()) {
-                ImageIcon raw = new ImageIcon(file.getAbsolutePath());
-                icon = tr.cabro.servicio.application.utils.ScaledImageIcon.ofHeight(raw.getImage(), UIScale.scale(28));
-            }
-        }
-        logo.setIcon(icon);
-        logo.setVisible(icon != null);
+        // Logo arka planda okunur (bkz. ProfileImageStore.loadThen); geç gelirse bu arada başka
+        // işletme bilgisi uygulandıysa sonuç atılır.
+        String logoPath = business != null ? business.getLogoPath() : null;
+        shownLogoPath = logoPath;
+        ProfileImageStore.loadThen(ProfileImageStore.LOGOS_DIR, logoPath, image -> {
+            if (!java.util.Objects.equals(logoPath, shownLogoPath)) return;
+            Icon icon = image != null ? ScaledImageIcon.ofHeight(image, UIScale.scale(28)) : null;
+            logo.setIcon(icon);
+            logo.setVisible(icon != null);
+        });
     }
+
+    /** Son uygulanan işletmenin logo dosya adı; geç gelen logo yüklemesinin hâlâ geçerli olup olmadığını söyler. */
+    private String shownLogoPath;
 
     // ------------------------------------------------------------------ giriş
 

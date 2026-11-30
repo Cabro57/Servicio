@@ -22,7 +22,6 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.JTextComponent;
 import java.awt.*;
-import java.io.File;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -352,20 +351,15 @@ public class SettingsBusinessPanel extends JPanel implements SettingsModal.Heade
         logoPreview.setText(has ? "" : "Logo yok");
         logoName.setText(has ? name : "Belgelerde yalnızca işletme adı basılır.");
         if (!has) return;
-        Image image = loadLogo(name);
-        if (image == null) {
-            logoPreview.setText("Görsel okunamadı");
-            return;
-        }
-        logoPreview.setIcon(ScaledImageIcon.fit(image, UIScale.scale(LOGO_W - 14), UIScale.scale(LOGO_H - 14)));
-    }
-
-    private static Image loadLogo(String name) {
-        if (name == null || name.isBlank()) return null;
-        File file = ProfileImageStore.resolve(ProfileImageStore.LOGOS_DIR, name);
-        if (!file.isFile()) return null;
-        Image image = new ImageIcon(file.getAbsolutePath()).getImage();
-        return image.getWidth(null) > 0 && image.getHeight(null) > 0 ? image : null;
+        // Arka planda okunur; geç gelirse bu arada başka logo seçildiyse sonuç atılır.
+        ProfileImageStore.loadThen(ProfileImageStore.LOGOS_DIR, name, image -> {
+            if (!Objects.equals(name, selectedLogoName)) return;
+            if (image == null) {
+                logoPreview.setText("Görsel okunamadı");
+                return;
+            }
+            logoPreview.setIcon(ScaledImageIcon.fit(image, UIScale.scale(LOGO_W - 14), UIScale.scale(LOGO_H - 14)));
+        });
     }
 
     // ------------------------------------------------------------------ IBAN
@@ -431,12 +425,23 @@ public class SettingsBusinessPanel extends JPanel implements SettingsModal.Heade
             line("icons/clock.svg", b.getWorkingHours());
             line("icons/landmark.svg", b.getTaxLine());
 
-            Image image = loadLogo(logoName);
-            logo.setIcon(image != null ? ScaledImageIcon.ofHeight(image, UIScale.scale(44)) : null);
-            logo.setVisible(image != null);
             revalidate();
             repaint();
+
+            // Logo arka planda okunur, sonra önbellekten gelir (bu metot her tuş vuruşunda çağrılıyor).
+            // Görsel değişmediyse ikon korunur: yeni ikon her seferinde küçültmeyi baştan yapardı.
+            this.logoName = logoName;
+            ProfileImageStore.loadThen(ProfileImageStore.LOGOS_DIR, logoName, image -> {
+                if (!Objects.equals(logoName, this.logoName) || (image != null && image == logoImage)) return;
+                logoImage = image;
+                logo.setIcon(image != null ? ScaledImageIcon.ofHeight(image, UIScale.scale(44)) : null);
+                logo.setVisible(image != null);
+            });
         }
+
+        /** Son istenen logo adı ve gösterilen görsel; geç gelen yüklemeyi ve gereksiz yeniden ölçeklemeyi ayıklar. */
+        private String logoName;
+        private Image logoImage;
 
         private void line(String icon, String text) {
             if (text == null || text.isBlank()) return;

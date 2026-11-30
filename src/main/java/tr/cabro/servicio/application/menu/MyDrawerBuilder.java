@@ -33,7 +33,8 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.io.File;
+import tr.cabro.servicio.application.utils.ScaledImageIcon;
+import tr.cabro.servicio.util.ProfileImageStore;
 
 public class MyDrawerBuilder extends SimpleDrawerBuilder {
 
@@ -70,34 +71,15 @@ public class MyDrawerBuilder extends SimpleDrawerBuilder {
         SimpleHeaderData data = header.getSimpleHeaderData();
         AvatarIcon icon = (AvatarIcon) data.getIcon();
 
-        String photoName = user.getProfilePicture();
-        boolean loaded = false;
-
-        if (photoName != null && !photoName.trim().isEmpty()) {
-            // Resmin fiziksel olarak bulunduğu klasör yolu
-            File profileDir = new File(Servicio.getInstance().getDataFolder(), "profiles");
-            File photoFile = new File(profileDir, photoName);
-
-            // Eğer dosya gerçekten diskte varsa
-            if (photoFile.exists()) {
-                try {
-                    // Resmi diskten oku
-                    ImageIcon originalIcon = new ImageIcon(photoFile.getAbsolutePath());
-
-                    // Arayüzü kasmamak ve UI'ı bozmamak için resmi 100x100 boyutuna pürüzsüz (SMOOTH) ölçekle
-                    Image scaledImage = originalIcon.getImage().getScaledInstance(100, 100, Image.SCALE_SMOOTH);
-                    icon.setIcon(new ImageIcon(scaledImage));
-                    loaded = true;
-                } catch (Exception e) {
-                    Servicio.getLogger().error("Profil resmi yüklenemedi: " + photoFile.getAbsolutePath(), e);
-                }
-            }
-        }
-
-        // Eğer resim veritabanında yoksa, diskten silinmişse veya yüklenirken hata olduysa varsayılanı (SVG) göster
-        if (!loaded) {
-            icon.setIcon(new FlatSVGIcon("drawer/image/avatar_male.svg", 100, 100));
-        }
+        // Profil resmi arka planda okunur (EDT'de dosya okumak yavaş makinede menüyü kasıyordu).
+        // Önbellekteyse hemen konur; değilse önce varsayılan ikon görünür, resim gelince değişir.
+        // Resim 100x100 kareye ortadan kırpılır: AvatarIcon'un kendi küçültmesi küçük kaynakta ucuz.
+        icon.setIcon(new FlatSVGIcon("drawer/image/avatar_male.svg", 100, 100));
+        ProfileImageStore.loadThen(ProfileImageStore.PROFILES_DIR, user.getProfilePicture(), image -> {
+            if (image == null || this.user != user) return; // bu arada başka kullanıcı geldiyse eskisini basma
+            icon.setIcon(new ImageIcon(ScaledImageIcon.squareCrop(image, 100)));
+            header.repaint();
+        });
 
         // Başlıkta işletme adı: bellekte yoksa okunur, gelince başlık güncellenir.
         data.setTitle(ServiceManager.getBusinessService().cachedName());

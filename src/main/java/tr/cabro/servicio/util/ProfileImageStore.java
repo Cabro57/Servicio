@@ -2,13 +2,22 @@ package tr.cabro.servicio.util;
 
 import com.formdev.flatlaf.util.SystemFileChooser;
 import tr.cabro.servicio.Servicio;
+import tr.cabro.servicio.application.utils.ScaledImageIcon;
 
+import javax.imageio.ImageIO;
 import javax.swing.*;
 import java.awt.*;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 /**
  * Kullanıcının seçtiği görselleri (profil fotoğrafı, işletme logosu) veri klasörüne kopyalar.
@@ -16,6 +25,12 @@ import java.nio.file.StandardCopyOption;
  * Veritabanında yalnızca dosya ADI saklanır, tam yol değil — böylece veri klasörü taşınsa da
  * görseller bulunabilir. Aynı akış hem ilk kurulum ekranında hem profil/ayar panellerinde
  * kullanılıyordu; tek yerde toplandı.
+ * <p>
+ * Görselleri arayüze yükleme işi de buradadır ({@link #loadThen}). Dosya arka plan thread'inde
+ * okunur, en uzun kenarı {@value #MAX_EDGE} piksele indirilir ve önbelleğe alınır. Eskiden logo
+ * ve profil resmi EDT'de {@code new ImageIcon(dosya)} ile okunuyordu; {@code MediaTracker}
+ * beklemesi yavaş makinelerde (Linux müşteri logu) kilit ekranında ve menü başlığında saniyelerce
+ * takılma yapıyordu.
  */
 public final class ProfileImageStore {
 
@@ -24,6 +39,20 @@ public final class ProfileImageStore {
 
     /** İşletme logosunun tutulduğu alt klasör. */
     public static final String LOGOS_DIR = "logos";
+
+    /** Arayüzde tutulan kopyanın en uzun kenarı (piksel). En büyük kullanım 2x ölçekte bile bunu aşmaz. */
+    private static final int MAX_EDGE = 512;
+
+    /** Dosya yolu → çözülmüş görsel. Dosya değişince (tarih/boy) kayıt geçersiz sayılır. */
+    private static final Map<String, Cached> CACHE = new ConcurrentHashMap<>();
+
+    private static final ExecutorService LOADER = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "Servicio-ImageLoader");
+        t.setDaemon(true);
+        return t;
+    });
+
+    private record Cached(long modified, long length, BufferedImage image) {}
 
     private ProfileImageStore() {}
 
@@ -62,5 +91,68 @@ public final class ProfileImageStore {
         Files.copy(source.toPath(), new File(dir, source.getName()).toPath(),
                 StandardCopyOption.REPLACE_EXISTING);
         return source.getName();
+    }
+
+    /**
+     * Görseli yükler ve sonucu EDT'de {@code onEdt}'ye verir. Önbellekte güncel kopya varsa ve EDT'den
+     * çağrıldıysa hemen (aynı çağrı içinde) verir, böylece ikon bir an boş görünmez. Ad boşsa, dosya
+     * yoksa veya okunamazsa {@code null} verilir. Sonuç gecikmeli gelebileceği için çağıran, o arada
+     * gösterilecek görselin değişip değişmediğini kendisi denetlemeli.
+     */
+    public static void loadThen(String subDir, String fileName, Consumer<BufferedImage> onEdt) {
+        CompletableFuture<BufferedImage> future = load(subDir, fileName);
+        if (future.isDone() && SwingUtilities.isEventDispatchThread()) {
+            onEdt.accept(future.join());
+            return;
+        }
+        future.thenAccept(image -> SwingUtilities.invokeLater(() -> onEdt.accept(image)));
+    }
+
+    /** Görseli arka planda yükler; önbellekte güncel kopya varsa tamamlanmış future döner. Hata vermez, null döner. */
+    public static CompletableFuture<BufferedImage> load(String subDir, String fileName) {
+        if (fileName == null || fileName.isBlank()) return CompletableFuture.completedFuture(null);
+        File file = resolve(subDir, fileName);
+        if (!file.isFile()) return CompletableFuture.completedFuture(null);
+        Cached hit = CACHE.get(file.getAbsolutePath());
+        if (hit != null && hit.modified() == file.lastModified() && hit.length() == file.length()) {
+            return CompletableFuture.completedFuture(hit.image());
+        }
+        return CompletableFuture.supplyAsync(() -> read(file), LOADER);
+    }
+
+    private static BufferedImage read(File file) {
+        long modified = file.lastModified();
+        long length = file.length();
+        try {
+            BufferedImage image = ImageIO.read(file);
+            if (image == null) image = readWithToolkit(file);
+            if (image == null) {
+                Servicio.getLogger().warn("Görsel okunamadı (desteklenmeyen biçim): " + file.getAbsolutePath());
+                return null;
+            }
+            image = ScaledImageIcon.fitWithin(image, MAX_EDGE);
+            CACHE.put(file.getAbsolutePath(), new Cached(modified, length, image));
+            return image;
+        } catch (Exception e) {
+            Servicio.getLogger().warn("Görsel okunamadı: " + file.getAbsolutePath(), e);
+            return null;
+        }
+    }
+
+    /**
+     * ImageIO'nun okuyamadığı dosyalar (ör. bazı JPEG türleri) için AWT okuyucusu. {@code Toolkit.getImage}
+     * dosya adına göre süresiz önbelleklediği için aynı adla değiştirilen dosyada eskisini verirdi;
+     * {@code createImage} her seferinde yeniden okur.
+     */
+    private static BufferedImage readWithToolkit(File file) {
+        Image image = new ImageIcon(Toolkit.getDefaultToolkit().createImage(file.getAbsolutePath())).getImage();
+        int w = image.getWidth(null), h = image.getHeight(null);
+        if (w <= 0 || h <= 0) return null;
+        BufferedImage buffered = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = buffered.createGraphics();
+        g.drawImage(image, 0, 0, null);
+        g.dispose();
+        image.flush();
+        return buffered;
     }
 }

@@ -25,7 +25,6 @@ import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Ellipse2D;
-import java.io.File;
 import java.util.Objects;
 
 /**
@@ -195,7 +194,11 @@ public final class ProfileSettingsPanel {
         lblEmail.setText(email.isEmpty() ? "E-posta yok" : email);
         lblEmail.putClientProperty(FlatClientProperties.STYLE, "foreground: $Label.disabledForeground");
         btnRemovePhoto.setVisible(hasPhoto());
-        avatar.set(hasPhoto() ? loadImage(photo) : null, initials());
+        // Resim arka planda okunur, sonra önbellekten gelir (bu metot her tuş vuruşunda çağrılıyor).
+        String wanted = hasPhoto() ? photo : null;
+        ProfileImageStore.loadThen(ProfileImageStore.PROFILES_DIR, wanted, image -> {
+            if (Objects.equals(wanted, hasPhoto() ? photo : null)) avatar.set(image, initials());
+        });
     }
 
     private void choosePhoto() {
@@ -251,13 +254,6 @@ public final class ProfileSettingsPanel {
 
     private boolean hasPhoto() {
         return photo != null && !photo.isBlank();
-    }
-
-    private static Image loadImage(String name) {
-        File file = ProfileImageStore.resolve(ProfileImageStore.PROFILES_DIR, name);
-        if (!file.isFile()) return null;
-        Image img = new ImageIcon(file.getAbsolutePath()).getImage();
-        return img.getWidth(null) > 0 ? img : null;
     }
 
     private static String nvl(String s) {

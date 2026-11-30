@@ -74,6 +74,23 @@ public class ScaledImageIcon implements Icon {
         return height;
     }
 
+    /**
+     * Görseli oranını koruyarak en uzun kenarı {@code maxEdge} pikseli geçmeyecek şekilde küçültür;
+     * zaten küçükse ARGB kopyasını (gerekirse) döner. Ağır iş olduğundan EDT dışında çağrılmalı.
+     */
+    public static BufferedImage fitWithin(Image source, int maxEdge) {
+        int w = source.getWidth(null), h = source.getHeight(null);
+        if (w <= maxEdge && h <= maxEdge) return toBuffered(source, w, h);
+        double scale = Math.min((double) maxEdge / w, (double) maxEdge / h);
+        return downscale(source, Math.max(1, (int) Math.round(w * scale)), Math.max(1, (int) Math.round(h * scale)));
+    }
+
+    /** Görselin ortasından kare kırpar ve {@code size}x{@code size} boyutuna getirir (avatarlar için). */
+    public static BufferedImage squareCrop(BufferedImage source, int size) {
+        int w = source.getWidth(), h = source.getHeight(), s = Math.min(w, h);
+        return downscale(source.getSubimage((w - s) / 2, (h - s) / 2, s, s), size, size);
+    }
+
     /** Her adımda en fazla yarıya küçülterek hedef boyuta iner (bilineer, yüksek kalite). */
     private static BufferedImage downscale(Image source, int targetW, int targetH) {
         int w = source.getWidth(null), h = source.getHeight(null);
