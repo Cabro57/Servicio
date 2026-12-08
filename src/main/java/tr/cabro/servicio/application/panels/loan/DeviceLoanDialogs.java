@@ -9,6 +9,7 @@ import tr.cabro.servicio.application.component.CurrencyField;
 import tr.cabro.servicio.application.component.CustomerSelectBox;
 import tr.cabro.servicio.application.component.DateTimeField;
 import tr.cabro.servicio.application.component.FormKit;
+import tr.cabro.servicio.application.component.Inputs;
 import tr.cabro.servicio.application.component.WrapLayout;
 import tr.cabro.servicio.application.system.AppModal;
 import tr.cabro.servicio.application.system.DocumentExportModal;
@@ -114,8 +115,8 @@ public final class DeviceLoanDialogs {
         private final JComboBox<PaymentType> depositType = new JComboBox<>(PaymentType.values());
         private final JComboBox<Object> workOrderBox = new JComboBox<>();
         private final JTextArea conditionArea = FormKit.textArea(3);
-        private final JTextField accessoriesField = new JTextField();
-        private final JTextField noteField = new JTextField();
+        private final JTextField accessoriesField = Inputs.expandable(new JTextField());
+        private final JTextField noteField = Inputs.expandable(new JTextField());
         private int customerToken;
 
         StartPanel(Device device, LoanDirection direction, Runnable onNewCustomer) {

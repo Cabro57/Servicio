@@ -167,7 +167,7 @@ public class SettingsWarehousePanel extends JPanel implements SettingsModal.Head
         SettingsDialog d = new SettingsDialog(w == null ? "Yeni depo" : "Depoyu düzenle", 440);
         d.lead("Stoğun durduğu yer: depo, vitrin, raf, servis aracı… Açıklamaya yerini yazın.");
         JTextField name = new JTextField(w != null ? w.getName() : "");
-        JTextField description = new JTextField(w != null && w.getDescription() != null ? w.getDescription() : "");
+        JTextField description = Inputs.expandable(new JTextField(w != null && w.getDescription() != null ? w.getDescription() : ""));
         description.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Örn. arka oda, 2. raf");
         JLabel nameError = FormKit.errorLabel();
         d.body().add(FormKit.cell("Ad", name, nameError), "span 2");

@@ -4,6 +4,7 @@ import com.formdev.flatlaf.FlatClientProperties;
 import net.miginfocom.swing.MigLayout;
 import raven.modal.Toast;
 import tr.cabro.servicio.application.component.FormKit;
+import tr.cabro.servicio.application.component.Inputs;
 import tr.cabro.servicio.application.component.table.ViewTabs;
 import tr.cabro.servicio.application.panels.setting.SettingsDialog;
 import tr.cabro.servicio.application.utils.ErrorHandler;
@@ -55,7 +56,7 @@ public final class StockMovementDialog {
     private final JSpinner qtySpinner = new JSpinner(new SpinnerNumberModel(1, 1, 99999, 1));
     private final JTextField costField = new JTextField();
     private final JComboBox<ReferenceType> reasonCombo = new JComboBox<>(new ReferenceType[]{ReferenceType.LOSS, ReferenceType.ADJUSTMENT});
-    private final JTextField noteField = new JTextField();
+    private final JTextField noteField = Inputs.expandable(new JTextField());
 
     private final JLabel fromLabel = FormKit.fieldLabel("Depo");
     private final JLabel qtyLabel = FormKit.fieldLabel("Adet");

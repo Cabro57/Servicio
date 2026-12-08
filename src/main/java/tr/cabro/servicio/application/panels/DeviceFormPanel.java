@@ -6,6 +6,7 @@ import com.formdev.flatlaf.FlatClientProperties;
 import net.miginfocom.swing.MigLayout;
 import org.jdesktop.swingx.autocomplete.AutoCompleteDecorator;
 import tr.cabro.servicio.Servicio;
+import tr.cabro.servicio.application.component.Inputs;
 import tr.cabro.servicio.application.component.WrapLayout;
 import tr.cabro.servicio.application.utils.Ikon;
 import tr.cabro.servicio.model.Customer;
@@ -190,7 +191,7 @@ public class DeviceFormPanel extends JPanel {
             accessoryChips.put(name, chip);
             chips.add(chip);
         }
-        accessoryNoteField = buildClearableField();
+        accessoryNoteField = Inputs.expandable(buildClearableField());
         accessoryNoteField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Kozmetik durum ve diğer notlar (örn. arka kapak çizik)");
         JPanel accessoryBlock = new JPanel(new MigLayout("insets 0, gap 0, wrap, fillx", "[grow, fill]", "[]6[]"));
         accessoryBlock.setOpaque(false);

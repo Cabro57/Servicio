@@ -32,6 +32,14 @@ public final class Inputs {
         return field;
     }
 
+    /**
+     * Uzun metin alabilen tek satırlı alan (not, açıklama, adres): sağda genişlet düğmesi, Shift+Enter;
+     * yazının tamamı alanın üstünde açılan çok satırlı düzenleyicide görünür (bkz. {@link ExpandableField}).
+     */
+    public static <T extends JTextField> T expandable(T field) {
+        return ExpandableField.install(field);
+    }
+
     /** Alan içi ikonların ortak ölçüsü: 16px, soluk. */
     public static Icon fieldIcon(String path) {
         return new Ikon(path, 16, "Label.disabledForeground");

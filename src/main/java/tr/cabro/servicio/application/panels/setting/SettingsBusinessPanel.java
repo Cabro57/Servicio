@@ -5,6 +5,7 @@ import com.formdev.flatlaf.util.UIScale;
 import net.miginfocom.swing.MigLayout;
 import raven.modal.Toast;
 import tr.cabro.servicio.application.component.FormKit;
+import tr.cabro.servicio.application.component.Inputs;
 import tr.cabro.servicio.application.menu.MyDrawerBuilder;
 import tr.cabro.servicio.application.utils.ErrorHandler;
 import tr.cabro.servicio.application.utils.Ikon;
@@ -66,7 +67,7 @@ public class SettingsBusinessPanel extends JPanel implements SettingsModal.Heade
     private final PhoneField txtPhone2 = phoneField();
     private final JTextField txtEmail = field("info@isletmeniz.com");
     private final JTextField txtWebsite = field("isletmeniz.com");
-    private final JTextField txtAddress = field("Mahalle, cadde, no · ilçe / il");
+    private final JTextField txtAddress = Inputs.expandable(field("Mahalle, cadde, no · ilçe / il"));
     private final JTextField txtTaxOffice = field("Örn. Kadıköy");
     private final JTextField txtTaxNumber = field("10 haneli VKN ya da 11 haneli TCKN");
     private final JTextField txtIban = field("TR00 0000 0000 0000 0000 0000 00");
