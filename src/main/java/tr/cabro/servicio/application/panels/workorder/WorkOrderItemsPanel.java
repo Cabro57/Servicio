@@ -100,7 +100,7 @@ public class WorkOrderItemsPanel extends JPanel {
         itemsTable.getColumnModel().getColumn(0).setCellRenderer(new ItemTypeBadgeRenderer());
         itemsTable.getColumnModel().getColumn(1).setCellRenderer(new tr.cabro.servicio.application.renderer.MultiLineTableCellRenderer<WorkOrderItem>(
                 WorkOrderItem::getItemName,
-                item -> item.getUsedSerialNo() != null && !item.getUsedSerialNo().isBlank() ? "SN " + item.getUsedSerialNo() : ""));
+                item -> item.getUsedSerialNo() != null && !item.getUsedSerialNo().isBlank() ? "SN: " + item.getUsedSerialNo() : ""));
         itemsTable.getColumnModel().getColumn(3).setCellRenderer(
                 new tr.cabro.servicio.application.renderer.MoneyCellRenderer(tr.cabro.servicio.application.renderer.MoneyCellRenderer.Mode.NEUTRAL));
 

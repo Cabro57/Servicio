@@ -156,9 +156,9 @@ public class CollectionPanel extends JPanel {
         add(methods, "growx 0, wrap");
 
         // --- Tarih --- Ödeme bugün değil de önceden alındıysa (defterden işlerken) tarih düzeltilir.
-        dateField = new tr.cabro.servicio.application.component.DateTimeField(false);
+        dateField = new tr.cabro.servicio.application.component.DateTimeField();
         add(caption("Tarih"), "aligny center");
-        add(dateField, "growx 0, w 170!, wrap");
+        add(dateField, "growx 0, w 240!, wrap");
 
         // --- Açık belgeler ---
         JLabel docsTitle = new JLabel("Açık belgeler");
@@ -212,9 +212,9 @@ public class CollectionPanel extends JPanel {
         });
     }
 
-    /** Tahsilat anı: yalnızca gün seçilir; bugünse (ya da boşsa) şu an, geçmiş günse öğlen 12:00. */
+    /** Tahsilat anı: dokunulmadıysa şu an, elle girildiyse seçilen tarih + saat. */
     private LocalDateTime chosenDate() {
-        return tr.cabro.servicio.application.panels.workorder.WorkOrderPaymentsPanel.paymentMoment(dateField.getValue());
+        return tr.cabro.servicio.application.panels.workorder.WorkOrderPaymentsPanel.paymentMoment(dateField);
     }
 
     private static JLabel caption(String text) {

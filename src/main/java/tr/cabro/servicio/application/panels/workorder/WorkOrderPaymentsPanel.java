@@ -154,7 +154,7 @@ public class WorkOrderPaymentsPanel extends JPanel {
 
     private JPanel buildPaymentInputRow() {
         // Tahsilat satırı: yöntem + tutar (kalan tutarla dolu gelir) + ekle — tek satırda, kart içinde kart yok.
-        JPanel inputRow = new JPanel(new MigLayout("insets 0, fillx, gap 8", "[][150!][grow, fill][140!][]", "[center]"));
+        JPanel inputRow = new JPanel(new MigLayout("insets 0, fillx, gap 8", "[][150!][grow, fill][210!][]", "[center]"));
         inputRow.setOpaque(false);
         inputRow.add(WorkOrderPanelSupport.createMutedLabel("Tahsilat"));
 
@@ -172,8 +172,8 @@ public class WorkOrderPaymentsPanel extends JPanel {
         txtAmount.getAccessibleContext().setAccessibleName("Tahsilat tutarı");
         txtAmount.setValue(workOrder.getRemainingAmount());
 
-        // Ödemenin alındığı gün: önceden alınan ödeme için düzeltilir (saat sorulmaz).
-        DateTimeField dateField = new DateTimeField(false);
+        // Ödemenin alındığı an: önceden alınan ödeme için tarih ve saat düzeltilir.
+        DateTimeField dateField = new DateTimeField();
 
         JButton btnAddPayment = new JButton("Tahsilat Ekle", new Ikon("icons/hand-coins.svg", 16, "Label.foreground"));
 
@@ -186,7 +186,7 @@ public class WorkOrderPaymentsPanel extends JPanel {
 
             Long customerId = workOrder.getCustomer() != null ? workOrder.getCustomer().getId() : null;
             workOrderService.addPayment(workOrder.getId(), customerId, amt,
-                    (PaymentType) cmbMethod.getSelectedItem(), null, paymentMoment(dateField.getValue()))
+                    (PaymentType) cmbMethod.getSelectedItem(), null, paymentMoment(dateField))
                     .thenAccept(saved -> SwingUtilities.invokeLater(() -> {
                 workOrder.getPayments().add(saved);
 
@@ -209,12 +209,16 @@ public class WorkOrderPaymentsPanel extends JPanel {
     }
 
     /**
-     * Yalnızca gün seçilen tahsilatın anı: bugünse (ya da boşsa) kayıt anı; geçmiş bir günse
-     * o günün öğlen 12:00'ı (kasa raporu güne göre toplar, saat bilinmiyor).
+     * Tahsilatın anı: alan boşsa ya da kullanıcı varsayılan değere dokunmadıysa kayıt anı
+     * (form açıkken varsayılan "şu an" eskir); elle girildiyse o tarih + saat. Gelecek bir an
+     * (bugün ileri saat) kabul edilmez, kayıt anına çekilir.
+     * Eskiden saat sorulmuyor, geçmiş günler hep 12:00 yazılıyordu.
      */
-    public static LocalDateTime paymentMoment(LocalDateTime pickedDay) {
-        if (pickedDay == null || !pickedDay.toLocalDate().isBefore(java.time.LocalDate.now())) return LocalDateTime.now();
-        return pickedDay.toLocalDate().atTime(12, 0);
+    public static LocalDateTime paymentMoment(DateTimeField field) {
+        LocalDateTime picked = field.getValue();
+        LocalDateTime now = LocalDateTime.now();
+        if (picked == null || field.isUnchanged() || picked.isAfter(now)) return now;
+        return picked;
     }
 
     private void confirmDeletePayment(Payment payment) {

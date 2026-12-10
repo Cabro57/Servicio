@@ -823,6 +823,15 @@ public class WorkOrderItemModal extends JPanel {
             l.serialField.putClientProperty(FlatClientProperties.STYLE, "margin: 2,8,2,8");
             l.serialField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Seri no (isteğe bağlı)");
             l.serialField.getAccessibleContext().setAccessibleName(l.name + " seri no");
+            // Yazılan seri no anında satır modeline işlenir: sepete yeni kalem eklenince
+            // refreshBasket() satırları yeniden kurar ve alan l.serialNo'dan doldurulur.
+            // Eskiden yalnızca kayıtta okunuyordu; toplu eklemede önceki satırların seri nosu kayboluyordu.
+            l.serialField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+                private void sync() { l.serialNo = l.serialField.getText().trim(); }
+                @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { sync(); }
+                @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { sync(); }
+                @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { sync(); }
+            });
             row.add(l.serialField, "span 3, growx, wmin 0, wrap");
         }
         updateLine(l);

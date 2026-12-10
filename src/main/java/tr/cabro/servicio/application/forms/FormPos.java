@@ -150,6 +150,12 @@ public class FormPos extends Form {
     private boolean syncingControls;
 
     private JComboBox<Customer> customerCombo;
+    /**
+     * Combo'daki "Perakende (müşteri yok)" seçeneği. null yerine işaret nesnesi: SwingX katı
+     * eşleşmesi null öğeyi bulsa da "eşleşme yok" sayıp sistem bipi çalıyordu — combo'nun
+     * modeli her POS açılışında yeniden kurulduğu için sayfaya her girişte ses geliyordu.
+     */
+    private static final Customer RETAIL = new Customer();
     private JComboBox<DiscountType> discountTypeCombo;
     private CurrencyField discountValueField;
     /** İndirim alanının para birimi düğmesi — yüzde modunda sökülüp tutar modunda geri takılır. */
@@ -375,7 +381,7 @@ public class FormPos extends Form {
 
     /** Sepetteki müşteri nesnesi eski bir yüklemeden kalmış olabilir; combo'daki eşi id ile bulunur. */
     private Customer findCustomerInCombo(Customer customer) {
-        if (customer == null || customer.getId() == null) return null;
+        if (customer == null || customer.getId() == null) return RETAIL;
         for (int i = 0; i < customerCombo.getItemCount(); i++) {
             Customer item = customerCombo.getItemAt(i);
             if (item != null && customer.getId().equals(item.getId())) return item;
@@ -928,7 +934,8 @@ public class FormPos extends Form {
 
         JLabel customerLabel = new JLabel("Müşteri");
         box.add(customerLabel);
-        customerCombo = new JComboBox<>();
+        // Perakende seçeneği decorate'ten önce: boş modelde editör metni hiçbir öğeyle eşleşmeyip bip çalıyordu.
+        customerCombo = new JComboBox<>(new DefaultComboBoxModel<>(new Customer[]{RETAIL}));
         customerCombo.putClientProperty(FlatClientProperties.STYLE, "arc: 10");
         customerCombo.setRenderer(new DefaultListCellRenderer() {
             @Override
@@ -1003,12 +1010,12 @@ public class FormPos extends Form {
     }
 
     private static String customerDisplayName(Object value) {
-        return value instanceof Customer customer ? customer.getFullName() : "Perakende (müşteri yok)";
+        return value instanceof Customer customer && customer != RETAIL ? customer.getFullName() : "Perakende (müşteri yok)";
     }
 
     /** Combo'da seçili müşteri; perakende (boş seçim) için null. */
     private Customer selectedCustomer() {
-        return customerCombo.getSelectedItem() instanceof Customer customer ? customer : null;
+        return customerCombo.getSelectedItem() instanceof Customer customer && customer != RETAIL ? customer : null;
     }
 
     /**
@@ -1442,12 +1449,12 @@ public class FormPos extends Form {
             syncingControls = true;
             try {
                 DefaultComboBoxModel<Customer> model = new DefaultComboBoxModel<>();
-                model.addElement(null);
+                model.addElement(RETAIL);
                 model.addAll(customers);
-                model.setSelectedItem(null);
+                model.setSelectedItem(RETAIL);
                 customerCombo.setModel(model);
                 Cart cart = cart();
-                customerCombo.setSelectedItem(cart != null ? findCustomerInCombo(cart.customer) : null);
+                customerCombo.setSelectedItem(cart != null ? findCustomerInCombo(cart.customer) : RETAIL);
             } finally {
                 syncingControls = false;
             }

@@ -60,6 +60,18 @@ public class DateTimeField extends JPanel {
         LocalDateTime v = value != null ? value.truncatedTo(ChronoUnit.MINUTES) : LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES);
         datePicker.setSelectedDate(v.toLocalDate());
         timePicker.setSelectedTime(v.toLocalTime());
+        lastSetValue = getValue();
+    }
+
+    /** Son {@link #setValue} ile konan değer; kullanıcı alana dokunmadı mı sorusu için. */
+    private LocalDateTime lastSetValue;
+
+    /**
+     * Kullanıcı tarih/saati son {@link #setValue}'dan beri değiştirmediyse {@code true}.
+     * Varsayılan "şu an" değeri form açıkken eskir; dokunulmamış alanda çağıran kayıt anını kullanır.
+     */
+    public boolean isUnchanged() {
+        return java.util.Objects.equals(getValue(), lastSetValue);
     }
 
     /** Tarih seçilmediyse {@code null}; saat boşsa gün başı kabul edilir. */
