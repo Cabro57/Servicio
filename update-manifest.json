@@ -1,5 +1,5 @@
 {
-  "version": "2.18.5",
+  "version": "2.18.6",
   "releaseDate": "2026-12-10",
   "minRequiredVersion": "2.0.0",
   "releasesApiUrl": "https://api.github.com/repos/Cabro57/Servicio/releases/latest",
@@ -8,9 +8,9 @@
       "source": "github",
       "name": "servicio.jar",
       "path": "servicio.jar",
-      "url": "https://github.com/Cabro57/Servicio/releases/download/v2.18.5/servicio.jar",
-      "sha256": "78fe3d7573b96385a6fa018eab9f696018f32dcaddbf8e9f112963db15600bb5",
-      "size": 13326729
+      "url": "https://github.com/Cabro57/Servicio/releases/download/v2.18.6/servicio.jar",
+      "sha256": "c6d5e8b300427a575e8ffa6d2b09f66f1d58ece7e37fcf9cfc5437e1cb13c927",
+      "size": 13327252
     },
     {
       "source": "maven",
