@@ -135,7 +135,7 @@ public class ThermalSlip {
     public ThermalSlip documentLine(String number, LocalDateTime date) {
         PdfPTable t = row(new float[]{1f, 1.7f});
         t.addCell(plain(number, boldFont, Element.ALIGN_LEFT));
-        t.addCell(plain(date != null ? date.format(DateFormats.dateTime()) : "", bodyFont, Element.ALIGN_RIGHT));
+        t.addCell(plain(date != null ? date.format(DateFormats.documentDateTime()) : "", bodyFont, Element.ALIGN_RIGHT));
         add(nested(t, 0.6f));
         return space(2f);
     }

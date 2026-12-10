@@ -52,9 +52,9 @@ public class DeviceIntakeFormGenerator implements ServiceFormGenerator {
         return outFile;
     }
 
-    /** Servis belgelerinin ortak tarih biçimi (bölge ayarına göre). */
+    /** Servis belgelerinin ortak tarih biçimi (bölge sırası, Türkçe ay adı). */
     static String date(LocalDateTime value) {
-        return value != null ? value.format(DateFormats.shortDate()) : "—";
+        return value != null ? value.format(DateFormats.documentDate()) : "—";
     }
 
     static String phone(Customer c) {

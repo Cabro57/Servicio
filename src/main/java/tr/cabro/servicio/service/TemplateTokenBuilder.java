@@ -5,6 +5,7 @@ import tr.cabro.servicio.model.Device;
 import tr.cabro.servicio.model.Business;
 import tr.cabro.servicio.model.User;
 import tr.cabro.servicio.model.WorkOrder;
+import tr.cabro.servicio.i18n.DateFormats;
 import tr.cabro.servicio.util.Format;
 import tr.cabro.servicio.util.PhoneHelper;
 
@@ -35,11 +36,11 @@ public final class TemplateTokenBuilder {
         t.put("toplam_tutar", Format.formatPrice(wo.getTotalServiceAmount()));
         t.put("odenen_tutar", Format.formatPrice(wo.getTotalPaid()));
         t.put("kalan_tutar", Format.formatPrice(wo.getRemainingAmount()));
-        t.put("teslim_alma_tarihi", wo.getReceivedAt() != null ? Format.formatDate(wo.getReceivedAt()) : "-");
-        t.put("tamir_baslama_tarihi", wo.getRepairStartedAt() != null ? Format.formatDate(wo.getRepairStartedAt()) : "-");
-        t.put("hazir_tarihi", wo.getReadyAt() != null ? Format.formatDate(wo.getReadyAt()) : "-");
-        t.put("teslim_tarihi", wo.getDeliveryDate() != null ? Format.formatDate(wo.getDeliveryDate()) : "-");
-        t.put("bugunun_tarihi", Format.formatDate(LocalDate.now()));
+        t.put("teslim_alma_tarihi", wo.getReceivedAt() != null ? formatDate(wo.getReceivedAt()) : "-");
+        t.put("tamir_baslama_tarihi", wo.getRepairStartedAt() != null ? formatDate(wo.getRepairStartedAt()) : "-");
+        t.put("hazir_tarihi", wo.getReadyAt() != null ? formatDate(wo.getReadyAt()) : "-");
+        t.put("teslim_tarihi", wo.getDeliveryDate() != null ? formatDate(wo.getDeliveryDate()) : "-");
+        t.put("bugunun_tarihi", formatDate(LocalDate.now()));
         t.put("isletme_adi", shop != null && shop.getBusinessName() != null ? shop.getBusinessName() : "-");
         t.put("isletme_telefon", shop != null && shop.getPhoneNumber() != null ? PhoneHelper.formatForDisplay(shop.getPhoneNumber()) : "-");
         t.put("isletme_adres", shop != null && shop.getAddress() != null ? shop.getAddress() : "-");
@@ -57,6 +58,11 @@ public final class TemplateTokenBuilder {
         t.put("banka", shop != null && notBlank(shop.getBankName()) ? shop.getBankName() : empty);
         t.put("hesap_sahibi", shop != null && notBlank(shop.getAccountHolder()) ? shop.getAccountHolder() : empty);
         t.put("calisma_saatleri", shop != null && notBlank(shop.getWorkingHours()) ? shop.getWorkingHours() : empty);
+    }
+
+    /** WhatsApp şablon metni Türkçe olduğundan ay adı arayüz dilinden bağımsız Türkçe yazılır. */
+    private static String formatDate(java.time.temporal.TemporalAccessor value) {
+        return DateFormats.documentDate().format(value);
     }
 
     private static boolean notBlank(String s) {

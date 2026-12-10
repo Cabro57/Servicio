@@ -57,7 +57,10 @@ public class FormCashReport extends Form {
     private static DateTimeFormatter longDate() {
         return DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL).withLocale(AppLocale.uiLocale());
     }
-    private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("d MMM HH:mm", AppLocale.uiLocale());
+    /** Her çağrıda taze: sabit alanda tutulursa dil değişikliği yansımaz. */
+    private static DateTimeFormatter dateTime() {
+        return DateTimeFormatter.ofPattern("d MMM HH:mm", AppLocale.uiLocale());
+    }
     private static final String VIEW_ALL = "all";
 
     private final SaleService saleService;
@@ -112,7 +115,7 @@ public class FormCashReport extends Form {
 
         List<ColumnDef<Payment>> columns = Arrays.asList(
                 new ColumnDef<Payment>("Zaman", String.class, p -> p.getPaymentDate() == null ? ""
-                        : p.getPaymentDate().format(isSingleDay() ? TIME : DATE_TIME))
+                        : p.getPaymentDate().format(isSingleDay() ? TIME : dateTime()))
                         .alignment(SwingConstants.LEADING),
                 new ColumnDef<Payment>("Hareket", Payment.class, p -> p).alignment(SwingConstants.LEADING),
                 ColumnDef.<Payment>badge("Yöntem", PaymentType.class, Payment::getPaymentType),

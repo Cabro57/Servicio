@@ -2,8 +2,10 @@ package tr.cabro.servicio.i18n;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import raven.datetime.DatePicker;
 import tr.cabro.servicio.settings.AppSettings;
 
+import java.text.DateFormatSymbols;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -69,6 +71,7 @@ public final class AppLocale {
         formatLocale = resolveFormatLocale(ui.getFormatRegion());
         currencyCode = resolveCurrency(ui.getCurrencyCode());
         bundle = loadBundle(uiLocale);
+        applyPickerNames();
 
         log.info("Aktif dil/bölge: arayüz={}, biçim={}, para birimi={}", uiLocale, formatLocale, currencyCode);
     }
@@ -102,6 +105,7 @@ public final class AppLocale {
     public static void applyUiLanguage(String code) {
         uiLocale = resolveUiLocale(code);
         bundle = loadBundle(uiLocale);
+        applyPickerNames();
         AppSettings.get().getUi().setLanguage(code);
         AppSettings.save();
     }
@@ -155,7 +159,8 @@ public final class AppLocale {
 
     private static Locale resolveFormatLocale(String saved) {
         if (saved == null || "auto".equals(saved)) {
-            Locale osLocale = Locale.getDefault();
+            // Görüntü dili değil BÖLGE: İngilizce Windows + Türkiye bölgesinde tr-TR seçilmeli.
+            Locale osLocale = Locale.getDefault(Locale.Category.FORMAT);
             return SUPPORTED_FORMAT_LOCALES.stream()
                     .filter(l -> l.toLanguageTag().equals(osLocale.toLanguageTag()))
                     .findFirst()
@@ -172,6 +177,17 @@ public final class AppLocale {
 
     private static String resolveCurrency(String saved) {
         return CURRENCY_SYMBOLS.containsKey(saved) ? saved : DEFAULT_CURRENCY;
+    }
+
+    /**
+     * Takvim açılır penceresi (raven DatePicker) ay/gün adlarını JVM varsayılan bölgesinden
+     * okur; İngilizce Windows'ta Türkçe arayüzde "December / Mon" çıkıyordu. Adlar arayüz
+     * dilinden verilir. Yalnızca bundan sonra açılan takvimlere yansır.
+     */
+    private static void applyPickerNames() {
+        DateFormatSymbols symbols = DateFormatSymbols.getInstance(uiLocale);
+        DatePicker.setDefaultMonths(symbols.getMonths());
+        DatePicker.setDefaultWeekdays(symbols.getShortWeekdays());
     }
 
     private static ResourceBundle loadBundle(Locale locale) {

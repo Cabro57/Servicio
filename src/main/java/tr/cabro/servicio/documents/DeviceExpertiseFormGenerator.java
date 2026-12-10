@@ -45,9 +45,9 @@ public class DeviceExpertiseFormGenerator implements DeviceTransactionFormGenera
         return outFile;
     }
 
-    /** 2.el belgelerinin ortak tarih biçimi (bölge ayarına göre). */
+    /** 2.el belgelerinin ortak tarih biçimi (bölge sırası, Türkçe ay adı). */
     static String date(LocalDateTime value) {
-        return value != null ? value.format(DateFormats.shortDate()) : "—";
+        return value != null ? value.format(DateFormats.documentDate()) : "—";
     }
 
     static String phone(Customer c) {

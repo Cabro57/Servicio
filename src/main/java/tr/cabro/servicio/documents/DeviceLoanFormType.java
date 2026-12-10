@@ -123,11 +123,11 @@ public enum DeviceLoanFormType {
     }
 
     private static String date(LocalDateTime value) {
-        return value != null ? value.format(DateFormats.shortDate()) : "—";
+        return value != null ? value.format(DateFormats.documentDate()) : "—";
     }
 
     private static String dateTime(LocalDateTime value) {
-        return value != null ? value.format(DateFormats.dateTime()) : "—";
+        return value != null ? value.format(DateFormats.documentDateTime()) : "—";
     }
 
     private static String blank(String s) {
