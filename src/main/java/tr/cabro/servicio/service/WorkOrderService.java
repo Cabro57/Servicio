@@ -2,6 +2,7 @@ package tr.cabro.servicio.service;
 
 import org.jdbi.v3.core.Handle;
 import tr.cabro.servicio.database.DatabaseManager;
+import tr.cabro.servicio.database.RowLock;
 import tr.cabro.servicio.database.filter.ColumnFilterValue;
 import tr.cabro.servicio.database.repository.*;
 import tr.cabro.servicio.model.*;
@@ -158,10 +159,14 @@ public class WorkOrderService {
     }
 
     private CompletableFuture<WorkOrder> updateWorkOrder(WorkOrder workOrder) {
-        return DbExecutor.supply(() -> {
-            workOrderRepository.update(workOrder);
+        // Kilit + kapalı kontrolü + yazma tek transaction: başka bilgisayar bu arada teslim ettiyse yazılmaz.
+        return DbExecutor.supply(() -> DatabaseManager.inTransaction(handle -> {
+            RowLock.forUpdate(handle, "work_orders", workOrder.getId());
+            WorkOrderRepository repo = handle.attach(WorkOrderRepository.class);
+            requireOpen(repo, workOrder.getId());
+            repo.update(workOrder);
             return workOrder;
-        });
+        }));
     }
 
     public CompletableFuture<Void> updateStatus(Long id, ServiceStatus newStatus) {
@@ -185,6 +190,7 @@ public class WorkOrderService {
         // "İade" durumunda servisin parçaları stoğa döner; stok yetmezse durum değişmez (tek transaction).
         return DbExecutor.run(() -> DatabaseManager.useTransaction(handle -> {
             WorkOrderRepository repo = handle.attach(WorkOrderRepository.class);
+            RowLock.forUpdate(handle, "work_orders", id);
             ServiceStatus current = requireOpen(repo, id);
             if (current == newStatus) return;
 
@@ -213,6 +219,7 @@ public class WorkOrderService {
         }
         return DbExecutor.supply(() -> DatabaseManager.inTransaction(handle -> {
             WorkOrderRepository repo = handle.attach(WorkOrderRepository.class);
+            RowLock.forUpdate(handle, "work_orders", id);
             ServiceStatus current = repo.findStatus(id)
                     .orElseThrow(() -> new ValidationException("Servis kaydı bulunamadı."));
             if (!current.isClosed()) {
@@ -253,6 +260,7 @@ public class WorkOrderService {
             WorkOrderStatusHistoryRepository history = handle.attach(WorkOrderStatusHistoryRepository.class);
             WorkOrderStatusHistory row = history.findById(historyId)
                     .orElseThrow(() -> new ValidationException("Durum geçmişi kaydı bulunamadı."));
+            RowLock.forUpdate(handle, "work_orders", row.getWorkOrderId());
             requireOpen(handle.attach(WorkOrderRepository.class), row.getWorkOrderId());
 
             List<WorkOrderStatusHistory> rows = history.findByWorkOrderId(row.getWorkOrderId());
@@ -281,10 +289,12 @@ public class WorkOrderService {
         if (id == null) {
             throw new ValidationException("ID boş olamaz.");
         }
-        return DbExecutor.run(() -> {
-            requireOpen(workOrderRepository, id);
-            workOrderRepository.updateDetectedFault(id, detectedFault, LocalDateTime.now());
-        });
+        return DbExecutor.run(() -> DatabaseManager.useTransaction(handle -> {
+            RowLock.forUpdate(handle, "work_orders", id);
+            WorkOrderRepository repo = handle.attach(WorkOrderRepository.class);
+            requireOpen(repo, id);
+            repo.updateDetectedFault(id, detectedFault, LocalDateTime.now());
+        }));
     }
 
     // =========================================================================
@@ -354,6 +364,7 @@ public class WorkOrderService {
         // (payment_allocations polimorfik olduğundan ON DELETE CASCADE ile bağlanamıyor) —
         // aksi halde yetim tahsis satırları kalır ve cari bakiye şişer.
         return DbExecutor.run(() -> DatabaseManager.useTransaction(handle -> {
+            RowLock.forUpdate(handle, "work_orders", id);
             if (restoreStock) syncStock(handle, id, true);
             paymentService.releaseAllocationsForTarget(handle, AllocationTargetType.WORK_ORDER, id);
             handle.attach(WorkOrderRepository.class).delete(id);
@@ -614,6 +625,7 @@ public class WorkOrderService {
 
     public CompletableFuture<WorkOrderItem> addItem(WorkOrderItem item) {
         return DbExecutor.supply(() -> DatabaseManager.inTransaction(handle -> {
+            RowLock.forUpdate(handle, "work_orders", item.getServiceId());
             requireOpen(handle.attach(WorkOrderRepository.class), item.getServiceId());
             item.setWarehouseId(isStockPart(item)
                     ? stockService.resolveWarehouse(handle, item.getWarehouseId(), true) : null);
@@ -629,6 +641,7 @@ public class WorkOrderService {
             ServiceItemRepository items = handle.attach(ServiceItemRepository.class);
             WorkOrderItem oldItem = items.findById(updatedItem.getId())
                     .orElseThrow(() -> new ValidationException("Güncellenecek kalem bulunamadı."));
+            RowLock.forUpdate(handle, "work_orders", oldItem.getServiceId());
             requireOpen(handle.attach(WorkOrderRepository.class), oldItem.getServiceId());
             if (isStockPart(updatedItem)) {
                 // Depo değişmediyse pasif olması engel değil (eski kalemin adedi düzeltilebilsin).
@@ -653,6 +666,7 @@ public class WorkOrderService {
             ServiceItemRepository items = handle.attach(ServiceItemRepository.class);
             WorkOrderItem item = items.findById(itemId)
                     .orElseThrow(() -> new ValidationException("Silinecek kalem bulunamadı."));
+            RowLock.forUpdate(handle, "work_orders", item.getServiceId());
             requireOpen(handle.attach(WorkOrderRepository.class), item.getServiceId());
             items.delete(itemId);
             syncStock(handle, item.getServiceId(), false);
@@ -757,7 +771,10 @@ public class WorkOrderService {
             actual.put(new StockKey(level.getItemId(), level.getWarehouseId()), level.getQuantity());
         }
 
-        Set<StockKey> keys = new LinkedHashSet<>(actual.keySet());
+        // Sabit sıra: iki bilgisayar aynı parçaları farklı sırayla kilitleyip birbirini beklemesin (deadlock).
+        Set<StockKey> keys = new java.util.TreeSet<>(java.util.Comparator
+                .comparing(StockKey::partId).thenComparing(StockKey::warehouseId));
+        keys.addAll(actual.keySet());
         keys.addAll(desired.keySet());
 
         // Önce stoğa dönenler

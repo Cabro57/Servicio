@@ -41,7 +41,8 @@ public final class RemoteDatabase {
         config.setConnectionTimeout(10_000);
         config.setLeakDetectionThreshold(2000);
         // SQLite'ın CURRENT_TIMESTAMP değeri UTC; oturum da UTC açılır ki iki modda saat aynı olsun
-        config.setConnectionInitSql("SET TIME ZONE 'UTC'");
+        // lock_timeout: başka bir bilgisayarın tuttuğu kayıt kilidini sonsuza kadar beklemez (55P03 → ortak çakışma mesajı)
+        config.setConnectionInitSql("SET TIME ZONE 'UTC'; SET lock_timeout = '10s'");
         return config;
     }
 

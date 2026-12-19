@@ -1,6 +1,7 @@
 package tr.cabro.servicio.service;
 
 import tr.cabro.servicio.database.DatabaseManager;
+import tr.cabro.servicio.database.RowLock;
 import tr.cabro.servicio.database.repository.DeviceLoanRepository;
 import tr.cabro.servicio.database.repository.PaymentAllocationRepository;
 import tr.cabro.servicio.database.repository.PaymentRepository;
@@ -64,6 +65,9 @@ public class DeviceLoanService {
         BigDecimal finalDeposit = deposit;
         return DbExecutor.supply(() -> DatabaseManager.inTransaction(handle -> {
             DeviceLoanRepository loans = handle.attach(DeviceLoanRepository.class);
+            // Cihaz kaydı kilitlenir: iki bilgisayar aynı cihazı aynı anda emanete veremez
+            // (ux_device_loans_one_open dizini son güvence, çakışma ortak mesaja çevrilir).
+            RowLock.forUpdate(handle, "devices", loan.getDeviceId());
             if (loans.findOpenByDevice(loan.getDeviceId()).isPresent()) {
                 throw new ValidationException("Bu cihazın zaten açık bir emaneti var. Önce onu kapatın.");
             }
@@ -95,6 +99,7 @@ public class DeviceLoanService {
 
         return DbExecutor.supply(() -> DatabaseManager.inTransaction(handle -> {
             DeviceLoanRepository loans = handle.attach(DeviceLoanRepository.class);
+            RowLock.forUpdate(handle, "device_loans", loanId);
             DeviceLoan loan = loans.findById(loanId)
                     .orElseThrow(() -> new ValidationException("Emanet kaydı bulunamadı."));
             if (!loan.isOpen()) throw new ValidationException("Bu emanet zaten kapatılmış.");
@@ -134,6 +139,7 @@ public class DeviceLoanService {
     public CompletableFuture<Void> cancel(Long loanId) {
         return DbExecutor.run(() -> DatabaseManager.useTransaction(handle -> {
             DeviceLoanRepository loans = handle.attach(DeviceLoanRepository.class);
+            RowLock.forUpdate(handle, "device_loans", loanId);
             DeviceLoan loan = loans.findById(loanId)
                     .orElseThrow(() -> new ValidationException("Emanet kaydı bulunamadı."));
             if (!loan.isOpen()) {

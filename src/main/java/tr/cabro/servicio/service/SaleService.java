@@ -1,6 +1,7 @@
 package tr.cabro.servicio.service;
 
 import tr.cabro.servicio.database.DatabaseManager;
+import tr.cabro.servicio.database.RowLock;
 import tr.cabro.servicio.database.repository.CustomerRepository;
 import tr.cabro.servicio.database.repository.PaymentAllocationRepository;
 import tr.cabro.servicio.database.repository.PaymentRepository;
@@ -149,6 +150,8 @@ public class SaleService {
             PaymentRepository paymentRepo = handle.attach(PaymentRepository.class);
             PaymentAllocationRepository allocationRepo = handle.attach(PaymentAllocationRepository.class);
 
+            // Aynı satışa iki bilgisayardan aynı anda iade yazılıp iade edilebilir adedin aşılmasını önler.
+            RowLock.forUpdate(handle, "sales", originalSaleId);
             Sale original = saleRepo.findById(originalSaleId)
                     .orElseThrow(() -> new ValidationException("Orijinal satış bulunamadı."));
             if (original.getType() != SaleType.SALE) {

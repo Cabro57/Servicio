@@ -2,6 +2,7 @@ package tr.cabro.servicio.service;
 
 import org.jdbi.v3.core.Handle;
 import tr.cabro.servicio.database.DatabaseManager;
+import tr.cabro.servicio.database.RowLock;
 import tr.cabro.servicio.database.repository.StockLedgerRepository;
 import tr.cabro.servicio.database.repository.WarehouseRepository;
 import tr.cabro.servicio.model.StockLevel;
@@ -64,6 +65,8 @@ public class StockService {
     /** Depoda en az {@code quantity} adet yoksa {@link ValidationException} fırlatır. */
     public void requireAvailable(Handle handle, StockItemKind kind, Long itemId, Long warehouseId, int quantity) {
         StockLedgerRepository ledger = handle.attach(StockLedgerRepository.class);
+        // Uzak modda aynı kalemi iki bilgisayar aynı anda düşemesin: kontrol, kalem kilitlendikten sonra okunur.
+        RowLock.forUpdate(handle, kind.itemTable(), itemId);
         int available = ledger.level(kind, itemId, warehouseId);
         if (available < quantity) {
             String warehouseName = handle.attach(WarehouseRepository.class).findById(warehouseId)
@@ -146,6 +149,7 @@ public class StockService {
         if (countedQuantity < 0) throw new ValidationException("Sayılan adet negatif olamaz.");
         return DbExecutor.supply(() -> DatabaseManager.inTransaction(handle -> {
             Long wh = resolveWarehouse(handle, warehouseId, true);
+            RowLock.forUpdate(handle, kind.itemTable(), itemId);
             int current = handle.attach(StockLedgerRepository.class).level(kind, itemId, wh);
             int delta = countedQuantity - current;
             record(handle, kind, itemId, wh, delta, ReferenceType.COUNT, null, null,

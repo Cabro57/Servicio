@@ -1,5 +1,8 @@
 package tr.cabro.servicio.service;
 
+import tr.cabro.servicio.database.SqlDialect;
+import tr.cabro.servicio.service.exception.ConcurrentChangeException;
+
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -41,10 +44,28 @@ public final class DbExecutor {
     }
 
     public static <T> CompletableFuture<T> supply(Supplier<T> task) {
-        return CompletableFuture.supplyAsync(task, POOL);
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return task.get();
+            } catch (RuntimeException e) {
+                throw translate(e);
+            }
+        }, POOL);
     }
 
     public static CompletableFuture<Void> run(Runnable task) {
-        return CompletableFuture.runAsync(task, POOL);
+        return CompletableFuture.runAsync(() -> {
+            try {
+                task.run();
+            } catch (RuntimeException e) {
+                throw translate(e);
+            }
+        }, POOL);
+    }
+
+    /** Uzak modda kilit zaman aşımı/kilitlenme/yinelenen kayıt hatalarını tek ortak mesaja çevirir. */
+    private static RuntimeException translate(RuntimeException e) {
+        ConcurrentChangeException conflict = ConcurrentChangeException.from(e, SqlDialect.current());
+        return conflict != null ? conflict : e;
     }
 }

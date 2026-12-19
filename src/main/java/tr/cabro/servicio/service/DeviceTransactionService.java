@@ -1,5 +1,7 @@
 package tr.cabro.servicio.service;
 
+import tr.cabro.servicio.database.DatabaseManager;
+import tr.cabro.servicio.database.RowLock;
 import tr.cabro.servicio.database.filter.ColumnFilterValue;
 import tr.cabro.servicio.database.repository.DeviceTransactionRepository;
 import tr.cabro.servicio.model.DeviceTransaction;
@@ -28,7 +30,10 @@ public class DeviceTransactionService {
         if (deviceId == null) throw new ValidationException("Cihaz seçilmeden alım kaydı oluşturulamaz.");
         if (sellerCustomerId == null) throw new ValidationException("Satıcı müşteri seçilmeden alım kaydı oluşturulamaz.");
 
-        return DbExecutor.supply(() -> {
+        return DbExecutor.supply(() -> DatabaseManager.inTransaction(handle -> {
+            // Cihaz kaydı kilitlenir: "son işlem" kontrolü ile yazma arasında başka bilgisayar araya giremez.
+            RowLock.forUpdate(handle, "devices", deviceId);
+            DeviceTransactionRepository repository = handle.attach(DeviceTransactionRepository.class);
             Optional<DeviceTransaction> latest = repository.findLatestByDeviceId(deviceId);
             if (latest.isPresent() && latest.get().getType() == DeviceTransactionType.PURCHASE) {
                 throw new ValidationException("Bu cihaz zaten stokta — tekrar alım kaydı açılamaz.");
@@ -48,7 +53,7 @@ public class DeviceTransactionService {
             Long id = repository.insert(transaction);
             transaction.setId(id);
             return transaction;
-        });
+        }));
     }
 
     /** Stoktaki bir cihazın satılması — yalnızca en son işlemi PURCHASE olan cihazlar için. */
@@ -58,7 +63,9 @@ public class DeviceTransactionService {
         if (deviceId == null) throw new ValidationException("Cihaz seçilmeden satış kaydı oluşturulamaz.");
         if (buyerCustomerId == null) throw new ValidationException("Alıcı müşteri seçilmeden satış kaydı oluşturulamaz.");
 
-        return DbExecutor.supply(() -> {
+        return DbExecutor.supply(() -> DatabaseManager.inTransaction(handle -> {
+            RowLock.forUpdate(handle, "devices", deviceId);
+            DeviceTransactionRepository repository = handle.attach(DeviceTransactionRepository.class);
             Optional<DeviceTransaction> latest = repository.findLatestByDeviceId(deviceId);
             if (latest.isEmpty() || latest.get().getType() != DeviceTransactionType.PURCHASE) {
                 throw new ValidationException("Bu cihaz stokta değil — önce alım kaydı oluşturulmalı.");
@@ -78,7 +85,7 @@ public class DeviceTransactionService {
             Long id = repository.insert(transaction);
             transaction.setId(id);
             return transaction;
-        });
+        }));
     }
 
     public CompletableFuture<Void> delete(Long id) {

@@ -261,6 +261,12 @@ public class DatabaseManager {
         dialect = d;
     }
 
+    /** Yalnızca testler için: servis katmanını (DatabaseManager.inTransaction) verilen Jdbi'ya bağlar. */
+    static void useJdbiForTesting(Jdbi testJdbi, SqlDialect d) {
+        jdbi = testJdbi;
+        dialect = d;
+    }
+
     /** {@code db/migration/V<n>__*.sql} adlarıyla birebir eşleşir. */
     private static final Pattern MIGRATION_FILE = Pattern.compile("V(\\d+)__.+\\.sql");
 
