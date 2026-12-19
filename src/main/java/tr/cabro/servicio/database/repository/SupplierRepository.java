@@ -51,7 +51,7 @@ public interface SupplierRepository extends SqlObject {
 
     // UI tarafındaki arama panellerinde kullanmanız için kullanışlı bir search metodu
     @SqlQuery("SELECT id, name, business_name, tax_number, tax_office, email, phone, address, note, role, is_deleted, created_at, updated_at FROM suppliers WHERE is_deleted = 0 AND " +
-            "(name LIKE :search OR business_name LIKE :search OR tax_number LIKE :search OR phone LIKE :search) " +
+            "(LOWER(name) LIKE LOWER(:search) OR LOWER(business_name) LIKE LOWER(:search) OR LOWER(tax_number) LIKE LOWER(:search) OR LOWER(phone) LIKE LOWER(:search)) " +
             "ORDER BY name")
     List<Supplier> search(@Bind("search") String searchTerm);
 
@@ -74,7 +74,7 @@ public interface SupplierRepository extends SqlObject {
 
         StringBuilder whereClause = new StringBuilder("WHERE is_deleted = 0").append(where.getWhereFragment());
         if (likeTerm != null) {
-            whereClause.append(" AND (name LIKE :search OR business_name LIKE :search OR tax_number LIKE :search OR phone LIKE :search)");
+            whereClause.append(" AND (LOWER(name) LIKE LOWER(:search) OR LOWER(business_name) LIKE LOWER(:search) OR LOWER(tax_number) LIKE LOWER(:search) OR LOWER(phone) LIKE LOWER(:search))");
         }
 
         Map<String, Object> countParams = new HashMap<>(where.getParams());

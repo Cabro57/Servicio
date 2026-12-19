@@ -71,16 +71,7 @@ public class DatabaseManager {
             // Jdbi bir kez kurulur ve bağlantıyı her seferinde o anki havuzdan ister. Geri yüklemede havuz
             // yenilense de servislerin ve ekranların elindeki repository'ler kapanmış havuza bağlı kalmaz.
             if (jdbi == null) {
-                jdbi = Jdbi.create(() -> getConnection());
-
-                // Gerekli eklentileri yükle
-                jdbi.installPlugin(new SqlObjectPlugin());
-                if (dialect == SqlDialect.SQLITE) jdbi.installPlugin(new SQLitePlugin());
-                jdbi.registerArgument(new LocalDateTimeArgumentFactory());
-                jdbi.registerArgument(new BooleanArgumentFactory());
-                jdbi.registerColumnMapper(LocalDateTime.class, new SQLiteDateTimeMapper());
-                jdbi.registerColumnMapper(LocalDate.class, new SQLiteDateMapper());
-                jdbi.registerColumnMapper(BigDecimal.class, new SQLiteBigDecimalMapper());
+                jdbi = configureJdbi(Jdbi.create(() -> getConnection()), dialect);
             }
 
             // 3. Şema zaten güncelse Flyway'i hiç yükleme (bkz. bundledSchemaVersion)
@@ -228,6 +219,18 @@ public class DatabaseManager {
         dataSource = null;
     }
 
+    /** Eklentileri, argüman fabrikalarını ve sütun eşleyicilerini kurar (testler de aynı ayarı kullanır). */
+    static Jdbi configureJdbi(Jdbi jdbi, SqlDialect dialect) {
+        jdbi.installPlugin(new SqlObjectPlugin());
+        if (dialect == SqlDialect.SQLITE) jdbi.installPlugin(new SQLitePlugin());
+        jdbi.registerArgument(new LocalDateTimeArgumentFactory());
+        jdbi.registerArgument(new BooleanArgumentFactory());
+        jdbi.registerColumnMapper(LocalDateTime.class, new SQLiteDateTimeMapper());
+        jdbi.registerColumnMapper(LocalDate.class, new SQLiteDateMapper());
+        jdbi.registerColumnMapper(BigDecimal.class, new SQLiteBigDecimalMapper());
+        return jdbi;
+    }
+
     private static HikariConfig sqliteConfig(File dbFile) {
         // Native kütüphane her açılışta geçici klasöre çıkarılmasın (ilk bağlantıdan önce olmalı)
         SqliteNativeLibrary.prepare(Servicio.getInstance().getDataFolder());
@@ -251,6 +254,11 @@ public class DatabaseManager {
     /** Açık veritabanının SQL lehçesi (bkz. {@link SqlDialect#current()}). */
     static SqlDialect dialect() {
         return dialect;
+    }
+
+    /** Yalnızca testler için: aynı süreçte iki lehçeyi sırayla denemek. Üretim kodu çağırmaz. */
+    static void useDialectForTesting(SqlDialect d) {
+        dialect = d;
     }
 
     /** {@code db/migration/V<n>__*.sql} adlarıyla birebir eşleşir. */

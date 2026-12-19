@@ -77,15 +77,14 @@ public interface DeviceRepository extends SqlObject {
     @SqlQuery(BASE_SELECT + "ORDER BY d.created_at DESC")
     List<Device> findAll();
 
-    @SqlQuery(BASE_SELECT + "WHERE db.name LIKE :search OR d.model LIKE :search OR d.serial_no LIKE :search " +
+    @SqlQuery(BASE_SELECT + "WHERE LOWER(db.name) LIKE LOWER(:search) OR LOWER(d.model) LIKE LOWER(:search) OR LOWER(d.serial_no) LIKE LOWER(:search) " +
             "ORDER BY d.created_at DESC")
     List<Device> search(@Bind("search") String searchTerm);
 
     // Bir müşterinin daha önce servise getirdiği cihazlar — devices tablosunda customer_id yok,
     // ilişki work_orders üzerinden kuruluyor (bkz. V7 migration notu).
-    @SqlQuery(BASE_SELECT + "JOIN work_orders wo ON wo.device_id = d.id " +
-            "WHERE wo.customer_id = :customerId AND d.is_deleted = 0 " +
-            "GROUP BY d.id ORDER BY MAX(d.created_at) DESC")
+    @SqlQuery(BASE_SELECT + "WHERE d.id IN (SELECT wo.device_id FROM work_orders wo WHERE wo.customer_id = :customerId) " +
+            "AND d.is_deleted = 0 ORDER BY d.created_at DESC")
     List<Device> findByCustomerId(@Bind("customerId") Long customerId);
 
     // =========================================================================
@@ -131,7 +130,7 @@ public interface DeviceRepository extends SqlObject {
 
         StringBuilder whereClause = new StringBuilder("WHERE 1=1").append(where.getWhereFragment());
         if (likeTerm != null) {
-            whereClause.append(" AND (db.name LIKE :search OR d.model LIKE :search OR d.serial_no LIKE :search)");
+            whereClause.append(" AND (LOWER(db.name) LIKE LOWER(:search) OR LOWER(d.model) LIKE LOWER(:search) OR LOWER(d.serial_no) LIKE LOWER(:search))");
         }
 
         Map<String, Object> countParams = new HashMap<>(where.getParams());

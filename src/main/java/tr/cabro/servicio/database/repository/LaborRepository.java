@@ -47,6 +47,6 @@ public interface LaborRepository {
     @SqlQuery("SELECT l.*, dt.name AS device_type_name FROM labors l " +
             "LEFT JOIN device_types dt ON dt.id = l.device_type_id " +
             "WHERE l.is_deleted = 0 AND " +
-            "(l.name LIKE :search OR l.category LIKE :search) ORDER BY l.name")
+            "(LOWER(l.name) LIKE LOWER(:search) OR LOWER(l.category) LIKE LOWER(:search)) ORDER BY l.name")
     List<Labor> search(@Bind("search") String searchStr);
 }

@@ -68,7 +68,7 @@ public interface WarehouseRepository {
             "FROM warehouses w " + ORDER)
     List<Warehouse> findAllWithStats();
 
-    @SqlQuery("SELECT COUNT(*) > 0 FROM warehouses WHERE name = :name COLLATE NOCASE AND (:excludeId IS NULL OR id != :excludeId)")
+    @SqlQuery("SELECT COUNT(*) > 0 FROM warehouses WHERE name = :name COLLATE NOCASE AND (CAST(:excludeId AS BIGINT) IS NULL OR id != :excludeId)")
     boolean existsByName(@Bind("name") String name, @Bind("excludeId") Long excludeId);
 
     /** Depoda stoğu sıfır olmayan kalem var mı (pasife alma/silme öncesi kontrol). */

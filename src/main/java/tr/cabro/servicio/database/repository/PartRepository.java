@@ -98,8 +98,8 @@ public interface PartRepository extends SqlObject {
             "LEFT JOIN suppliers sup ON sup.id = p.supplier_id " +
             "LEFT JOIN part_categories pc ON pc.id = p.category_id ";
     String SEARCH_WHERE = "WHERE p.is_deleted = 0 AND " +
-            "(p.name LIKE :search OR p.barcode LIKE :search OR p.model_compatibility LIKE :search " +
-            "OR pc.name LIKE :search OR sup.name LIKE :search OR sup.business_name LIKE :search) ";
+            "(LOWER(p.name) LIKE LOWER(:search) OR LOWER(p.barcode) LIKE LOWER(:search) OR LOWER(p.model_compatibility) LIKE LOWER(:search) " +
+            "OR LOWER(pc.name) LIKE LOWER(:search) OR LOWER(sup.name) LIKE LOWER(:search) OR LOWER(sup.business_name) LIKE LOWER(:search)) ";
 
     @SqlQuery(SEARCH_SELECT + SEARCH_FROM + SEARCH_WHERE + "ORDER BY p.name")
     List<Part> search(@Bind("search") String searchTerm);
@@ -156,7 +156,7 @@ public interface PartRepository extends SqlObject {
         boolean searching = searchTerm != null && !searchTerm.isBlank();
 
         StringBuilder whereClause = new StringBuilder("WHERE p.is_deleted = 0").append(where.getWhereFragment());
-        if (searching) whereClause.append(" AND (p.name LIKE :search OR p.barcode LIKE :search OR p.model_compatibility LIKE :search OR pc.name LIKE :search OR sup.name LIKE :search OR sup.business_name LIKE :search)");
+        if (searching) whereClause.append(" AND (LOWER(p.name) LIKE LOWER(:search) OR LOWER(p.barcode) LIKE LOWER(:search) OR LOWER(p.model_compatibility) LIKE LOWER(:search) OR LOWER(pc.name) LIKE LOWER(:search) OR LOWER(sup.name) LIKE LOWER(:search) OR LOWER(sup.business_name) LIKE LOWER(:search))");
 
         Map<String, Object> countParams = new HashMap<>(where.getParams());
         if (searching) countParams.put("search", "%" + searchTerm.trim() + "%");

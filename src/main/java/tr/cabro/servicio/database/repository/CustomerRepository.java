@@ -45,8 +45,8 @@ public interface CustomerRepository extends SqlObject {
     // identity_no ve tax_number kolonları UNIQUE; soft delete satırı silmediği için silinmiş müşteri de
     // bu değerleri tutmaya devam eder. Bu yüzden arama silinmişleri de kapsar.
     @SqlQuery("SELECT id, customer_type AS type, business_name, first_name, last_name, identity_no, tax_number, is_deleted AS deleted " +
-            "FROM customers WHERE (:identityNo IS NOT NULL AND identity_no = :identityNo) " +
-            "OR (:taxNumber IS NOT NULL AND tax_number = :taxNumber)")
+            "FROM customers WHERE (CAST(:identityNo AS TEXT) IS NOT NULL AND identity_no = :identityNo) " +
+            "OR (CAST(:taxNumber AS TEXT) IS NOT NULL AND tax_number = :taxNumber)")
     List<Customer> findByUniqueKeys(@Bind("identityNo") String identityNo, @Bind("taxNumber") String taxNumber);
 
     /** Silinmiş müşteriyi yeni girilen bilgilerle günceller ve geri getirir. */
@@ -99,8 +99,8 @@ public interface CustomerRepository extends SqlObject {
     List<Customer> findAllTable();
 
     @SqlQuery("SELECT id, customer_type AS type, business_name, first_name, last_name, identity_no, tax_number, tax_office, phone_number_1, phone_number_2, email, address, note, is_problematic AS problematic, created_at, updated_at FROM customers WHERE is_deleted = 0 AND " +
-            "(first_name LIKE :search OR last_name LIKE :search OR business_name LIKE :search OR " +
-            "phone_number_1 LIKE :search OR identity_no LIKE :search) " +
+            "(LOWER(first_name) LIKE LOWER(:search) OR LOWER(last_name) LIKE LOWER(:search) OR LOWER(business_name) LIKE LOWER(:search) OR " +
+            "LOWER(phone_number_1) LIKE LOWER(:search) OR LOWER(identity_no) LIKE LOWER(:search)) " +
             "ORDER BY created_at DESC")
     List<Customer> search(@Bind("search") String searchTerm);
 
@@ -132,8 +132,8 @@ public interface CustomerRepository extends SqlObject {
 
         StringBuilder whereClause = new StringBuilder("WHERE c.is_deleted = 0").append(where.getWhereFragment());
         if (likeTerm != null) {
-            whereClause.append(" AND (c.first_name LIKE :search OR c.last_name LIKE :search OR c.business_name LIKE :search " +
-                    "OR c.phone_number_1 LIKE :search OR c.identity_no LIKE :search)");
+            whereClause.append(" AND (LOWER(c.first_name) LIKE LOWER(:search) OR LOWER(c.last_name) LIKE LOWER(:search) OR LOWER(c.business_name) LIKE LOWER(:search) " +
+                    "OR LOWER(c.phone_number_1) LIKE LOWER(:search) OR LOWER(c.identity_no) LIKE LOWER(:search))");
         }
 
         Map<String, Object> countParams = new HashMap<>(where.getParams());

@@ -106,8 +106,8 @@ public interface DeviceTransactionRepository extends SqlObject {
             whereClause.append(" AND tr.type = 'PURCHASE' AND ").append(LATEST_PER_DEVICE);
         }
         if (likeTerm != null) {
-            whereClause.append(" AND (d.model LIKE :search OR d.serial_no LIKE :search OR db.name LIKE :search " +
-                    "OR c.first_name LIKE :search OR c.last_name LIKE :search OR c.business_name LIKE :search)");
+            whereClause.append(" AND (LOWER(d.model) LIKE LOWER(:search) OR LOWER(d.serial_no) LIKE LOWER(:search) OR LOWER(db.name) LIKE LOWER(:search) " +
+                    "OR LOWER(c.first_name) LIKE LOWER(:search) OR LOWER(c.last_name) LIKE LOWER(:search) OR LOWER(c.business_name) LIKE LOWER(:search))");
         }
 
         Map<String, Object> countParams = new HashMap<>(where.getParams());

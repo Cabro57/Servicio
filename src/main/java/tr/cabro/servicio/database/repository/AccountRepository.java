@@ -46,8 +46,8 @@ public interface AccountRepository extends SqlObject {
     // Arama alanı müşteri adını da kapsar; bu yüzden customers ile JOIN edilir.
     String SEARCH_SELECT = "SELECT vb.customer_id, vb.total_debt, vb.total_paid, vb.balance ";
     String SEARCH_FROM = "FROM v_customer_balances vb JOIN customers c ON c.id = vb.customer_id ";
-    String SEARCH_WHERE = "WHERE vb.balance > 0 AND (c.first_name LIKE :search OR c.last_name LIKE :search " +
-            "OR c.business_name LIKE :search OR c.phone_number_1 LIKE :search) ";
+    String SEARCH_WHERE = "WHERE vb.balance > 0 AND (LOWER(c.first_name) LIKE LOWER(:search) OR LOWER(c.last_name) LIKE LOWER(:search) " +
+            "OR LOWER(c.business_name) LIKE LOWER(:search) OR LOWER(c.phone_number_1) LIKE LOWER(:search)) ";
 
     @RegisterBeanMapper(CustomerBalanceDto.class)
     @SqlQuery(SEARCH_SELECT + SEARCH_FROM + SEARCH_WHERE + "ORDER BY vb.balance DESC LIMIT :limit OFFSET :offset")
@@ -60,8 +60,8 @@ public interface AccountRepository extends SqlObject {
     // LİSTE SAYFASI (FormAccounts): görünüm sekmesi koşulu + arama + sayfalama
     // =========================================================================
 
-    String FILTER_SEARCH = " AND (c.first_name LIKE :search OR c.last_name LIKE :search " +
-            "OR c.business_name LIKE :search OR c.phone_number_1 LIKE :search)";
+    String FILTER_SEARCH = " AND (LOWER(c.first_name) LIKE LOWER(:search) OR LOWER(c.last_name) LIKE LOWER(:search) " +
+            "OR LOWER(c.business_name) LIKE LOWER(:search) OR LOWER(c.phone_number_1) LIKE LOWER(:search))";
 
     default PageResult<CustomerBalanceDto> searchFilteredPaged(String searchTerm, Map<String, ColumnFilterValue> filters,
                                                                int page, int pageSize) {

@@ -1,5 +1,7 @@
 package tr.cabro.servicio.reports;
 
+import tr.cabro.servicio.database.SqlDialect;
+
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -11,7 +13,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Grafik ve rapor tablolarının zaman kırılımı. Her kova SQLite'ta bir anahtar ifadesine
+ * Grafik ve rapor tablolarının zaman kırılımı. Her kova SQL'de bir anahtar ifadesine
  * dönüşür; anahtarlar sıralanabilir metinlerdir (saat "2026-09-27T14", gün "2026-09-27",
  * hafta o haftanın pazartesisi, ay ayın ilk günü). Boş kovalar {@link #keys} ile doldurulur,
  * böylece grafikte hareketsiz günler de sıfır olarak görünür.
@@ -54,16 +56,25 @@ public enum Bucket {
     }
 
     /**
-     * Zaman damgası sütununu kova anahtarına çeviren SQLite ifadesi. Sütun adı yalnızca kod
-     * içinden verilir (kullanıcı girdisi değil), bu yüzden metin olarak eklenmesi güvenlidir.
+     * Zaman damgası sütununu kova anahtarına çeviren SQL ifadesi (açık veritabanının lehçesinde). Sütun adı
+     * yalnızca kod içinden verilir (kullanıcı girdisi değil), bu yüzden metin olarak eklenmesi güvenlidir.
      */
     public String sql(String column) {
+        return sql(column, SqlDialect.current());
+    }
+
+    /** Hafta kovası iki lehçede de aynı günü (o haftanın pazartesisini) verir; bkz. BucketSqlTest. */
+    public String sql(String column, SqlDialect dialect) {
         switch (this) {
             case HOUR:
                 return "strftime('%Y-%m-%dT%H', " + column + ")";
             case DAY:
                 return "date(" + column + ")";
             case WEEK:
+                if (dialect == SqlDialect.POSTGRESQL) {
+                    // ISODOW: pazartesi 1 ... pazar 7. Gün sayısı çıkarılan DATE metin anahtara "yyyy-MM-dd" döner.
+                    return "(CAST(" + column + " AS DATE) - (EXTRACT(ISODOW FROM " + column + ")::int - 1))";
+                }
                 // 6 gün geri gidip bir sonraki pazartesiye ilerlemek = o günün haftasının pazartesisi.
                 return "date(" + column + ", '-6 days', 'weekday 1')";
             default:

@@ -90,11 +90,11 @@ public interface WorkOrderRepository extends SqlObject {
             "LEFT JOIN device_brands db ON db.id = d.brand_id " +
             "LEFT JOIN device_types dt ON dt.id = d.device_type_id ";
     String SEARCH_WHERE = "WHERE (" +
-            "CAST(s.id AS TEXT) LIKE :search " +
-            "OR s.reported_fault LIKE :search " +
-            "OR c.first_name LIKE :search OR c.last_name LIKE :search OR c.business_name LIKE :search OR c.phone_number_1 LIKE :search " +
-            "OR db.name LIKE :search OR dt.name LIKE :search OR d.model LIKE :search OR d.serial_no LIKE :search " +
-            "OR EXISTS (SELECT 1 FROM work_order_notes sn WHERE sn.service_id = s.id AND sn.note LIKE :search)" +
+            "LOWER(CAST(s.id AS TEXT)) LIKE LOWER(:search) " +
+            "OR LOWER(s.reported_fault) LIKE LOWER(:search) " +
+            "OR LOWER(c.first_name) LIKE LOWER(:search) OR LOWER(c.last_name) LIKE LOWER(:search) OR LOWER(c.business_name) LIKE LOWER(:search) OR LOWER(c.phone_number_1) LIKE LOWER(:search) " +
+            "OR LOWER(db.name) LIKE LOWER(:search) OR LOWER(dt.name) LIKE LOWER(:search) OR LOWER(d.model) LIKE LOWER(:search) OR LOWER(d.serial_no) LIKE LOWER(:search) " +
+            "OR EXISTS (SELECT 1 FROM work_order_notes sn WHERE sn.service_id = s.id AND LOWER(sn.note) LIKE LOWER(:search))" +
             ") ";
 
     @SqlQuery(SEARCH_SELECT + SEARCH_FROM + SEARCH_WHERE + "ORDER BY s.created_at DESC")

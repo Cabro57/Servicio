@@ -131,6 +131,10 @@ public final class BackupManager {
      * veri klasöründeki varsayılan {@code backups} klasörüne alınır ve {@link #getLastProblem()} set edilir.
      */
     public static File create(Kind kind) throws IOException {
+        // VACUUM INTO yalnızca SQLite'ta var; uzak modda yedek kopya (sunucudan yerel SQLite'a aktarım) aşama 5'te gelecek
+        if (SqlDialect.current() != SqlDialect.SQLITE) {
+            throw new IOException("Uzak veritabanı modunda yedek kopya henüz desteklenmiyor.");
+        }
         synchronized (LOCK) {
             File dir = AppSettings.getBackupDir();
             String problem = null;
@@ -369,6 +373,7 @@ public final class BackupManager {
      * {@link ValidationException} fırlatır.
      */
     public static RestorePlan prepare(File source) throws IOException {
+        requireLocalDatabase();
         synchronized (LOCK) {
             File tmp = restoreTmpFile();
             Files.deleteIfExists(tmp.toPath());
@@ -446,6 +451,7 @@ public final class BackupManager {
      * sorgu atmasın.
      */
     public static void apply(RestorePlan plan) throws IOException {
+        requireLocalDatabase();
         synchronized (LOCK) {
             BackupScheduler.stop();
             DeviceAccessPurgeScheduler.stop();
@@ -506,6 +512,14 @@ public final class BackupManager {
         }
     }
 
+    /** Uzak modda doğrudan geri yükleme yok: önce yerel moda geçilir, geri yüklenir, sonra yeniden aktarılır. */
+    private static void requireLocalDatabase() {
+        if (SqlDialect.current() != SqlDialect.SQLITE) {
+            throw new ValidationException("Uzak veritabanı modunda yedekten doğrudan geri yüklenemez. "
+                    + "Önce yerel moda geçin, yedeği geri yükleyin, sonra verileri sunucuya yeniden aktarın.");
+        }
+    }
+
     private static Path[] aside(Path p) throws IOException {
         Path target = Path.of(p + ".before-restore");
         move(p, target);
@@ -521,7 +535,8 @@ public final class BackupManager {
     private record DbInfo(boolean integrityOk, boolean hasCustomers, String schemaVersion, long customers, long workOrders) {
     }
 
-    /** Veritabanı dosyasını ayrı bir bağlantıyla açıp bütünlük, şema sürümü ve kayıt sayılarını okur. */
+    /**
+     * Yedek dosyasını (her zaman SQLite, uzak modda da) ayrı bir bağlantıyla açıp bütünlük, şema sürümü ve kayıt sayılarını okur. */
     private static DbInfo inspect(File db) throws IOException {
         try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + db.getAbsolutePath());
              Statement st = conn.createStatement()) {

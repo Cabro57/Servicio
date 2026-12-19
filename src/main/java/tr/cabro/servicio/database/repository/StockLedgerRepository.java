@@ -62,13 +62,13 @@ public interface StockLedgerRepository {
     }
 
     /** Depo içeriği: depoda stoğu sıfır olmayan parça ve ürünler. */
-    @SqlQuery("SELECT 'PART' AS item_kind, p.id AS item_id, p.name AS item_name, p.barcode, " +
+    @SqlQuery("SELECT * FROM (SELECT 'PART' AS item_kind, p.id AS item_id, p.name AS item_name, p.barcode, " +
             "l.warehouse_id, l.quantity FROM part_stock_levels l JOIN parts p ON p.id = l.part_id " +
             "WHERE l.warehouse_id = :warehouseId AND l.quantity != 0 " +
             "UNION ALL " +
             "SELECT 'PRODUCT', p.id, p.name, p.barcode, l.warehouse_id, l.quantity " +
             "FROM product_stock_levels l JOIN products p ON p.id = l.product_id " +
-            "WHERE l.warehouse_id = :warehouseId AND l.quantity != 0 " +
+            "WHERE l.warehouse_id = :warehouseId AND l.quantity != 0) u " +
             "ORDER BY item_name COLLATE NOCASE")
     List<StockLevel> findWarehouseContents(@Bind("warehouseId") Long warehouseId);
 

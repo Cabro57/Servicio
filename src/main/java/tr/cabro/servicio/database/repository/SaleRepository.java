@@ -56,8 +56,8 @@ public interface SaleRepository extends SqlObject {
             "s.discount_type, s.discount_value, s.tax_rate, s.total_amount, s.note, s.is_deleted, s.created_at, s.updated_at ";
     String SEARCH_FROM = "FROM sales s LEFT JOIN customers c ON c.id = s.customer_id ";
     String SEARCH_WHERE = "WHERE s.is_deleted = 0 AND (" +
-            "CAST(s.id AS TEXT) LIKE :search OR c.first_name LIKE :search OR c.last_name LIKE :search " +
-            "OR c.business_name LIKE :search OR c.phone_number_1 LIKE :search) ";
+            "LOWER(CAST(s.id AS TEXT)) LIKE LOWER(:search) OR LOWER(c.first_name) LIKE LOWER(:search) OR LOWER(c.last_name) LIKE LOWER(:search) " +
+            "OR LOWER(c.business_name) LIKE LOWER(:search) OR LOWER(c.phone_number_1) LIKE LOWER(:search)) ";
 
     @SqlQuery(SEARCH_SELECT + SEARCH_FROM + SEARCH_WHERE + "ORDER BY s.sale_date DESC LIMIT :limit OFFSET :offset")
     List<Sale> searchPaged(@Bind("search") String searchTerm, @Bind("limit") int limit, @Bind("offset") int offset);
@@ -75,8 +75,8 @@ public interface SaleRepository extends SqlObject {
     // LİSTE SAYFASI (FormSales): arama + görünüm sekmesi/başlık filtresi + sayfalama
     // =========================================================================
 
-    String FILTER_SEARCH = " AND (CAST(s.id AS TEXT) LIKE :search OR c.first_name LIKE :search OR c.last_name LIKE :search " +
-            "OR c.business_name LIKE :search OR c.phone_number_1 LIKE :search)";
+    String FILTER_SEARCH = " AND (LOWER(CAST(s.id AS TEXT)) LIKE LOWER(:search) OR LOWER(c.first_name) LIKE LOWER(:search) OR LOWER(c.last_name) LIKE LOWER(:search) " +
+            "OR LOWER(c.business_name) LIKE LOWER(:search) OR LOWER(c.phone_number_1) LIKE LOWER(:search))";
 
     default PageResult<Sale> searchFilteredPaged(String searchTerm, Map<String, ColumnFilterValue> filters,
                                                  int page, int pageSize) {

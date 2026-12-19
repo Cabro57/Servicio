@@ -86,7 +86,7 @@ public interface DeviceDictionaryRepository {
 
     // --- ÇOKA-ÇOK İLİŞKİ YÖNETİMİ ---
 
-    @SqlUpdate("INSERT OR IGNORE INTO device_type_brand (type_id, brand_id) VALUES (:typeId, :brandId)")
+    @SqlUpdate("INSERT INTO device_type_brand (type_id, brand_id) VALUES (:typeId, :brandId) ON CONFLICT DO NOTHING")
     void linkTypeAndBrand(@Bind("typeId") Long typeId, @Bind("brandId") Long brandId);
 
     @SqlUpdate("DELETE FROM device_type_brand WHERE type_id = :typeId AND brand_id = :brandId")
@@ -100,15 +100,15 @@ public interface DeviceDictionaryRepository {
     @SqlUpdate("UPDATE labors SET device_type_id = :targetId, updated_at = CURRENT_TIMESTAMP WHERE device_type_id = :sourceId")
     void moveLaborsToType(@Bind("sourceId") Long sourceId, @Bind("targetId") Long targetId);
 
-    @SqlUpdate("INSERT OR IGNORE INTO device_type_brand (type_id, brand_id) " +
-            "SELECT :targetId, brand_id FROM device_type_brand WHERE type_id = :sourceId")
+    @SqlUpdate("INSERT INTO device_type_brand (type_id, brand_id) " +
+            "SELECT CAST(:targetId AS BIGINT), brand_id FROM device_type_brand WHERE type_id = :sourceId ON CONFLICT DO NOTHING")
     void copyBrandLinksToType(@Bind("sourceId") Long sourceId, @Bind("targetId") Long targetId);
 
     @SqlUpdate("UPDATE devices SET brand_id = :targetId, updated_at = CURRENT_TIMESTAMP WHERE brand_id = :sourceId")
     void moveDevicesToBrand(@Bind("sourceId") Long sourceId, @Bind("targetId") Long targetId);
 
-    @SqlUpdate("INSERT OR IGNORE INTO device_type_brand (type_id, brand_id) " +
-            "SELECT type_id, :targetId FROM device_type_brand WHERE brand_id = :sourceId")
+    @SqlUpdate("INSERT INTO device_type_brand (type_id, brand_id) " +
+            "SELECT type_id, CAST(:targetId AS BIGINT) FROM device_type_brand WHERE brand_id = :sourceId ON CONFLICT DO NOTHING")
     void copyTypeLinksToBrand(@Bind("sourceId") Long sourceId, @Bind("targetId") Long targetId);
 
     /** Hiçbir türe bağlı olmayan ve hiçbir cihazda kullanılmayan markayı siler (yetim temizliği). */

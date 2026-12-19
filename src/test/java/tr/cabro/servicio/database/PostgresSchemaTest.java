@@ -82,7 +82,6 @@ class PostgresSchemaTest {
     @Test
     void stokHareketiSeviyeleriBirKezArtirir() throws Exception {
         try (Connection c = db.connect(); Statement st = c.createStatement()) {
-            st.execute("INSERT INTO warehouses (id, name, is_default) VALUES (1, 'Ana', 1)");
             st.execute("INSERT INTO parts (id, barcode, name) VALUES (1, 'B1', 'Parça')");
             st.execute("INSERT INTO stock_movements (part_id, warehouse_id, quantity, type) VALUES (1, 1, 5, 'IN')");
             st.execute("INSERT INTO stock_movements (part_id, warehouse_id, quantity, type) VALUES (1, 1, -2, 'OUT')");

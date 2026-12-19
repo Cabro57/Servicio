@@ -145,7 +145,7 @@ public class AnalyticsRepository {
                 "   WHERE is_deleted = 0 AND service_status = 'DELIVERED' AND " + range("delivery_date") + ") AS avg_days," +
                 " (SELECT AVG(t) FROM (SELECT SUM(i.unit_price * i.quantity) AS t FROM work_orders wo" +
                 "   JOIN work_order_items i ON i.service_id = wo.id WHERE wo.is_deleted = 0 AND " + range("wo.created_at") +
-                "   GROUP BY wo.id HAVING t > 0)) AS avg_ticket," +
+                "   GROUP BY wo.id HAVING SUM(i.unit_price * i.quantity) > 0) q) AS avg_ticket," +
                 " (SELECT COUNT(*) FROM work_orders WHERE is_deleted = 0 AND service_status NOT IN ('DELIVERED', 'RETURN')) AS open_now";
         return jdbi.withHandle(h -> h.createQuery(sql).bind("from", from.toString()).bind("to", to.toString())
                 .map((rs, ctx) -> new ServiceStats(rs.getLong("opened"), rs.getLong("delivered"), rs.getLong("returned"),
@@ -205,12 +205,12 @@ public class AnalyticsRepository {
 
     /** En çok satan ürünler; iadeler aynı satırdan düşer (adet ve tutar negatif). */
     public List<ItemRow> topProducts(LocalDate from, LocalDate to, int limit) {
-        String sql = "SELECT si.item_name AS name, SUM(si.quantity) AS qty, SUM(si.line_total) AS revenue," +
+        String sql = "SELECT MIN(si.item_name) AS name, SUM(si.quantity) AS qty, SUM(si.line_total) AS revenue," +
                 " SUM(si.purchase_price * si.quantity) AS cost" +
                 " FROM sale_items si JOIN sales sa ON sa.id = si.sale_id" +
                 " WHERE sa.is_deleted = 0 AND " + range("sa.sale_date") +
                 " GROUP BY COALESCE(CAST(si.product_id AS TEXT), si.item_name)" +
-                " HAVING qty <> 0 OR revenue <> 0 ORDER BY revenue DESC, qty DESC LIMIT :limit";
+                " HAVING SUM(si.quantity) <> 0 OR SUM(si.line_total) <> 0 ORDER BY revenue DESC, qty DESC LIMIT :limit";
         return jdbi.withHandle(h -> h.createQuery(sql).bind("from", from.toString()).bind("to", to.toString())
                 .bind("limit", limit).map(ITEM_ROW).list());
     }
