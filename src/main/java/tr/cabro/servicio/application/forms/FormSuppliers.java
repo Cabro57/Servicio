@@ -1,5 +1,6 @@
 package tr.cabro.servicio.application.forms;
 
+import lombok.extern.slf4j.Slf4j;
 import tr.cabro.servicio.application.utils.Toasts;
 import tr.cabro.servicio.util.PhoneHelper;
 import tr.cabro.servicio.application.component.table.Lookups;
@@ -54,6 +55,7 @@ import java.util.List;
 import java.util.Map;
 
 @SystemForm(name = "Tedarikçiler / Toptancılar", description = "Parça tedarikçileri ve ürün toptancıları")
+@Slf4j
 public class FormSuppliers extends AbstractTableForm {
 
     private final SupplierService supplierService;
@@ -269,7 +271,7 @@ public class FormSuppliers extends AbstractTableForm {
                 refreshLayout();
             });
         }).exceptionally(e -> {
-            Servicio.getLogger().error("Tedarikçi listesi alınamadı: ", e);
+            log.error("Tedarikçi listesi alınamadı: ", e);
             SwingUtilities.invokeLater(() -> {
                 Toasts.show(FormSuppliers.this, Toast.Type.ERROR, Messages.get("toast.supplier.listLoadFailed"));
             });
@@ -314,7 +316,7 @@ public class FormSuppliers extends AbstractTableForm {
                             Toasts.show(this, Toast.Type.ERROR, e.getMessage());
                         } catch (Exception e) {
                             controller.consume();
-                            Servicio.getLogger().error("Tedarikçi ekleme beklenmeyen hata", e);
+                            log.error("Tedarikçi ekleme beklenmeyen hata", e);
                         }
                     }
                 }), id);

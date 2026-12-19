@@ -1,9 +1,9 @@
 package tr.cabro.servicio.application.panels.secondhand;
 
+import lombok.extern.slf4j.Slf4j;
 import com.formdev.flatlaf.FlatClientProperties;
 import net.miginfocom.swing.MigLayout;
 import raven.datetime.DatePicker;
-import tr.cabro.servicio.Servicio;
 import tr.cabro.servicio.application.component.CurrencyField;
 import tr.cabro.servicio.application.component.CustomerSelectBox;
 import tr.cabro.servicio.application.component.CustomerSummaryPanel;
@@ -34,6 +34,7 @@ import java.util.List;
  * </ul>
  * Doğrulama hataları alanların altında gösterilir ({@link #validateForm()}).
  */
+@Slf4j
 public class PurchasePanel extends JPanel {
 
     /** Alımda en sık kontrol edilen maddeler; tıklanınca ekspertiz notuna eklenir. */
@@ -130,7 +131,7 @@ public class PurchasePanel extends JPanel {
                     sellerSummary.setDeviceCount(devices != null ? devices.size() : 0);
                 }))
                 .exceptionally(ex -> {
-                    Servicio.getLogger().error("Satıcının cihazları yüklenemedi", ex);
+                    log.error("Satıcının cihazları yüklenemedi", ex);
                     return null;
                 });
     }

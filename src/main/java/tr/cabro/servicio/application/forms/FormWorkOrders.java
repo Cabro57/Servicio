@@ -1,5 +1,6 @@
 package tr.cabro.servicio.application.forms;
 
+import lombok.extern.slf4j.Slf4j;
 import tr.cabro.servicio.application.utils.Popups;
 
 import tr.cabro.servicio.application.panels.workorder.WorkOrderDeleteDialog;
@@ -67,6 +68,7 @@ import java.util.*;
 import java.util.List;
 
 @SystemForm(name = "Servis Kayıtları", description = "Tüm servis kayıtlarını oluşturmak için kullanılabilir")
+@Slf4j
 public class FormWorkOrders extends AbstractTableForm {
 
     private final WorkOrderService service;
@@ -229,7 +231,7 @@ public class FormWorkOrders extends AbstractTableForm {
                     ready > 0 ? ListSummary.Part.meaning(ready + " teslime hazır", "Servicio.actionColor") : null,
                     waiting > 0 ? ListSummary.Part.meaning(waiting + " parça bekliyor", "Servicio.warningColor") : null);
         })).exceptionally(ex -> {
-            Servicio.getLogger().error("Servis özeti yüklenirken hata oluştu", ex);
+            log.error("Servis özeti yüklenirken hata oluştu", ex);
             return null;
         });
     }

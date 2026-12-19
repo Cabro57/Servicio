@@ -1,5 +1,6 @@
 package tr.cabro.servicio.application.panels;
 
+import lombok.extern.slf4j.Slf4j;
 import tr.cabro.servicio.application.component.FormKit;
 
 import com.formdev.flatlaf.FlatClientProperties;
@@ -46,6 +47,7 @@ import java.util.Objects;
  * DİKKAT: {@link #initComponent()} üst sınıfın kurucusundan çağrılır — alanlara başlangıç
  * değeri ({@code = ...}) VERİLMEMELİ, aksi halde kurucu bittikten sonra sıfırlanırlar.
  */
+@Slf4j
 public class QuickIntakePanel extends AbstractEditPanel<WorkOrder> {
 
     /** Tezgâhta en sık duyulan şikayetler; tıklanınca şikayet metnine eklenir. */
@@ -224,7 +226,7 @@ public class QuickIntakePanel extends AbstractEditPanel<WorkOrder> {
                     customerSummary.setDeviceCount(devices != null ? devices.size() : 0);
                 }))
                 .exceptionally(ex -> {
-                    Servicio.getLogger().error("Müşteri cihazları yüklenemedi", ex);
+                    log.error("Müşteri cihazları yüklenemedi", ex);
                     return null;
                 });
     }
@@ -318,7 +320,7 @@ public class QuickIntakePanel extends AbstractEditPanel<WorkOrder> {
                     .thenAccept(credentialOpt -> SwingUtilities.invokeLater(() ->
                             credentialOpt.ifPresent(c -> deviceAccessField.setValue(c.getAccessType(), c.getSecret()))))
                     .exceptionally(ex -> {
-                        Servicio.getLogger().error("Cihaz erişim kodu yüklenemedi", ex);
+                        log.error("Cihaz erişim kodu yüklenemedi", ex);
                         return null;
                     });
         }

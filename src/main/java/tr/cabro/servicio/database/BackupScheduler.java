@@ -1,5 +1,6 @@
 package tr.cabro.servicio.database;
 
+import lombok.extern.slf4j.Slf4j;
 import lombok.Getter;
 import tr.cabro.servicio.Servicio;
 import tr.cabro.servicio.model.enums.BackupMode;
@@ -19,6 +20,7 @@ import java.util.concurrent.TimeUnit;
  * başlamaz. Sonraki yedek son yedeğin tarihine göre hesaplanır: uygulama her gün kapatılıp açılsa
  * bile "günde bir" yedek alınır, gecikmiş yedek açılıştan kısa süre sonra alınır.
  */
+@Slf4j
 public class BackupScheduler {
 
     /** Gecikmiş yedek, açılışı yavaşlatmasın diye bu kadar sonra alınır. */
@@ -48,7 +50,7 @@ public class BackupScheduler {
         LocalDateTime next = last == null ? now : advance(last, mode, interval);
         LocalDateTime earliest = now.plus(OVERDUE_DELAY);
         schedule(next.isBefore(earliest) ? earliest : next, mode, interval);
-        Servicio.getLogger().info("Yedekleme zamanlayıcısı başlatıldı. Mod: {}, sonraki: {}", mode, nextBackupTime);
+        log.info("Yedekleme zamanlayıcısı başlatıldı. Mod: {}, sonraki: {}", mode, nextBackupTime);
     }
 
     public static synchronized void stop() {
@@ -70,7 +72,7 @@ public class BackupScheduler {
 
         ScheduledExecutorService current = scheduler;
         current.schedule(() -> {
-            Servicio.getLogger().info("Otomatik yedekleme çalışıyor...");
+            log.info("Otomatik yedekleme çalışıyor...");
             BackupManager.createQuietly(BackupManager.Kind.AUTO);
             // Başarısız olsa da bir sonraki denemeyi planla; durdurulduysa (ör. geri yükleme) planlama.
             if (current == scheduler) schedule(advance(LocalDateTime.now(), mode, interval), mode, interval);

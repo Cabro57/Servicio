@@ -1,5 +1,6 @@
 package tr.cabro.servicio.application.forms;
 
+import lombok.extern.slf4j.Slf4j;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.util.UIScale;
 import net.miginfocom.swing.MigLayout;
@@ -67,6 +68,7 @@ import java.util.concurrent.CompletableFuture;
  */
 @SystemForm(name = "Raporlar", description = "Finans, servis, satış-stok ve tahsilat raporları; PDF ve Excel çıktısı",
         tags = {"rapor", "analiz", "kâr", "ciro", "grafik", "excel", "pdf", "istatistik"})
+@Slf4j
 public class FormReports extends Form {
 
     /** Son kaydedilen klasör; oturum boyunca hatırlanır. */
@@ -352,7 +354,7 @@ public class FormReports extends Form {
                     }
                 });
             } catch (Exception ex) {
-                Servicio.getLogger().error("Rapor PDF'i oluşturulamadı", ex);
+                log.error("Rapor PDF'i oluşturulamadı", ex);
                 SwingUtilities.invokeLater(() -> Toasts.show(this, Toast.Type.ERROR,
                         Messages.get("toast.document.failed", String.valueOf(ex.getMessage()))));
             }
@@ -387,7 +389,7 @@ public class FormReports extends Form {
                 SwingUtilities.invokeLater(() -> Toasts.show(this, Toast.Type.SUCCESS,
                         Messages.get("toast.document.saved", file.getAbsolutePath())));
             } catch (Exception ex) {
-                Servicio.getLogger().error("Rapor CSV'si yazılamadı", ex);
+                log.error("Rapor CSV'si yazılamadı", ex);
                 SwingUtilities.invokeLater(() -> Toasts.show(this, Toast.Type.ERROR,
                         Messages.get("toast.report.exportFailed", String.valueOf(ex.getMessage()))));
             }

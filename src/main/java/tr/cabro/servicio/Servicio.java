@@ -1,8 +1,7 @@
 package tr.cabro.servicio;
 
 import lombok.Getter;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import tr.cabro.servicio.application.ApplicationBootstrap;
 import tr.cabro.servicio.application.MainUI;
 import tr.cabro.servicio.application.component.AppSplashScreen;
@@ -37,13 +36,13 @@ import java.util.concurrent.TimeUnit;
  * UI mantığı → ApplicationBootstrap
  * Başlatma akışı → ApplicationBootstrap.launch()
  */
+@Slf4j
 public final class Servicio {
 
     @Getter private static Servicio instance;
 
     @Getter private final File dataFolder;
     @Getter private MainUI frame;
-    @Getter private static final Logger logger = LoggerFactory.getLogger(Servicio.class);
     @Getter private static InactivityMonitor inactivityMonitor;
     @Getter private final UpdateService updateService;
 
@@ -67,7 +66,7 @@ public final class Servicio {
         splash.updateMessage("Klasör yapıları kontrol ediliyor...");
         this.dataFolder = new File(baseFolder, ".servicio");
         if (!this.dataFolder.exists() && this.dataFolder.mkdirs()) {
-            logger.info("Veri klasörü oluşturuldu: {}", this.dataFolder.getAbsolutePath());
+            log.info("Veri klasörü oluşturuldu: {}", this.dataFolder.getAbsolutePath());
         }
 
         // ── Ayarlar ───────────────────────────────────────────────────────────
@@ -104,7 +103,7 @@ public final class Servicio {
     public void run(AppSplashScreen splash) {
         if (running) return;
         running = true;
-        logger.info("Servicio başlatılıyor (v{})...", getAppVersion());
+        log.info("Servicio başlatılıyor (v{})...", getAppVersion());
 
         BackupScheduler.start();
         DeviceAccessPurgeScheduler.start();
@@ -148,7 +147,7 @@ public final class Servicio {
      */
     public void shutdown() {
         try {
-            logger.info("Kapatma prosedürü başlatıldı...");
+            log.info("Kapatma prosedürü başlatıldı...");
 
             if (frame != null) {
                 AppSettings.get().getUi().setFullSize(frame.getExtendedState() == JFrame.MAXIMIZED_BOTH);
@@ -167,7 +166,7 @@ public final class Servicio {
                 try {
                     startupBackup.get(30, TimeUnit.SECONDS);
                 } catch (Exception e) {
-                    logger.warn("Açılış yedeği kapanışta beklenemedi: {}", e.toString());
+                    log.warn("Açılış yedeği kapanışta beklenemedi: {}", e.toString());
                 }
             }
 
@@ -180,11 +179,11 @@ public final class Servicio {
             // İndirilmiş ama "Sonra" denmiş güncelleme: yeniden açmadan kur, bir sonraki açılışta hazır olsun.
             if (updateService != null) updateService.installOnExitIfReady();
 
-            logger.info("Güle güle!");
+            log.info("Güle güle!");
             System.exit(0);
 
         } catch (Exception e) {
-            logger.error("Kapatma sırasında kritik hata", e);
+            log.error("Kapatma sırasında kritik hata", e);
             System.exit(1);
         }
     }

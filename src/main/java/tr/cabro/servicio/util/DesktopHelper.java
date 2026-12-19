@@ -1,7 +1,7 @@
 package tr.cabro.servicio.util;
 
-import tr.cabro.servicio.Servicio;
 
+import lombok.extern.slf4j.Slf4j;
 import java.awt.Desktop;
 import java.io.File;
 import java.io.IOException;
@@ -9,6 +9,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 
 /** Dosya/URL açma işlemlerini işletim sisteminin varsayılan uygulamasına devreder. */
+@Slf4j
 public final class DesktopHelper {
 
     private DesktopHelper() {
@@ -21,7 +22,7 @@ public final class DesktopHelper {
                 return true;
             }
         } catch (IOException e) {
-            Servicio.getLogger().error("Dosya açılamadı: " + file, e);
+            log.error("Dosya açılamadı: " + file, e);
         }
         return false;
     }
@@ -33,7 +34,7 @@ public final class DesktopHelper {
                 return true;
             }
         } catch (IOException | URISyntaxException e) {
-            Servicio.getLogger().error("Bağlantı açılamadı: " + url, e);
+            log.error("Bağlantı açılamadı: " + url, e);
         }
         return false;
     }

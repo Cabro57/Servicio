@@ -1,5 +1,6 @@
 package tr.cabro.servicio.application.component;
 
+import lombok.extern.slf4j.Slf4j;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.util.UIScale;
 import net.miginfocom.swing.MigLayout;
@@ -35,6 +36,7 @@ import java.util.concurrent.CompletableFuture;
  * <p>
  * Ekran açıkken dakikada bir ve her form geçişinde ({@link #refresh()}) tazelenir.
  */
+@Slf4j
 public class StatusBar extends JPanel {
 
     private static final int REFRESH_MS = 60_000;
@@ -182,7 +184,7 @@ public class StatusBar extends JPanel {
         CompletableFuture.allOf(cashF, countsF, debtF).whenComplete((v, ex) -> SwingUtilities.invokeLater(() -> {
             loading = false;
             if (ex != null) {
-                Servicio.getLogger().warn("Durum çubuğu tazelenemedi", ex);
+                log.warn("Durum çubuğu tazelenemedi", ex);
                 return;
             }
             BigDecimal total = cashF.join().getTotal() != null ? cashF.join().getTotal() : BigDecimal.ZERO;

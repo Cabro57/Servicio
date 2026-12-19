@@ -1,5 +1,6 @@
 package tr.cabro.servicio.database;
 
+import lombok.extern.slf4j.Slf4j;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
@@ -51,6 +52,7 @@ import java.util.zip.ZipOutputStream;
  * yüklemede uygulanmaz) ve {@code manifest.json} (sürüm, şema, tarih, kayıt sayıları) bulunur.
  * Eski biçimdeki düz {@code .db} yedekler geri yüklenebilir ama otomatik temizliğe girmez.
  */
+@Slf4j
 public final class BackupManager {
 
     /** Yedeğin neden alındığı. Yalnızca {@link #AUTO} otomatik temizlikte silinebilir. */
@@ -138,7 +140,7 @@ public final class BackupManager {
                     throw new IOException("Yedek klasörüne yazılamıyor: " + dir.getAbsolutePath());
                 }
                 problem = "Yedek klasörüne ulaşılamadı (" + dir.getAbsolutePath() + "); yedek veri klasörüne alındı.";
-                Servicio.getLogger().warn(problem);
+                log.warn(problem);
                 dir = fallback;
             }
 
@@ -154,7 +156,7 @@ public final class BackupManager {
                 if (!info.integrityOk) {
                     // Yedek yine de alınır (elde kalan en iyi kopya olabilir); operatör uyarılır.
                     problem = "Veritabanında bütünlük sorunu tespit edildi; en son sağlam yedeği saklayın ve destek alın.";
-                    Servicio.getLogger().error(problem);
+                    log.error(problem);
                 }
 
                 LocalDateTime now = LocalDateTime.now();
@@ -163,7 +165,7 @@ public final class BackupManager {
                 writeZip(partial, tmpDb, kind, now, info);
                 move(partial.toPath(), zip.toPath());
 
-                Servicio.getLogger().info("Yedek alındı: {} ({})", zip.getName(), kind.getLabel());
+                log.info("Yedek alındı: {} ({})", zip.getName(), kind.getLabel());
                 lastProblem = problem;
                 return zip;
             } catch (SQLException e) {
@@ -182,7 +184,7 @@ public final class BackupManager {
             return true;
         } catch (Exception e) {
             lastProblem = "Son otomatik yedek alınamadı: " + e.getMessage();
-            Servicio.getLogger().error("Yedekleme başarısız ({})", kind.getLabel(), e);
+            log.error("Yedekleme başarısız ({})", kind.getLabel(), e);
             return false;
         }
     }
@@ -353,9 +355,9 @@ public final class BackupManager {
                 if (i < KEEP_LATEST) keptDays.add(day);
                 if (keep) continue;
                 if (e.file().delete()) deleted++;
-                else Servicio.getLogger().warn("Eski yedek silinemedi: {}", e.file().getName());
+                else log.warn("Eski yedek silinemedi: {}", e.file().getName());
             }
-            if (deleted > 0) Servicio.getLogger().info("Saklama kuralı: {} eski otomatik yedek silindi.", deleted);
+            if (deleted > 0) log.info("Saklama kuralı: {} eski otomatik yedek silindi.", deleted);
         }
     }
 
@@ -459,7 +461,7 @@ public final class BackupManager {
             Path db = DatabaseManager.databaseFile().toPath();
             Path keyFile = new File(Servicio.getInstance().getDataFolder(), KEY_FILE_NAME).toPath();
             List<Path[]> setAside = new ArrayList<>();
-            Servicio.getLogger().warn("Geri yükleme başlatılıyor: {}", plan.source().getName());
+            log.warn("Geri yükleme başlatılıyor: {}", plan.source().getName());
 
             boolean applied = false;
             DatabaseManager.beginRestore();
@@ -477,7 +479,7 @@ public final class BackupManager {
                 DatabaseManager.initialize();
                 applied = true;
             } catch (Exception e) {
-                Servicio.getLogger().error("Geri yükleme başarısız, önceki veriye dönülüyor", e);
+                log.error("Geri yükleme başarısız, önceki veriye dönülüyor", e);
                 DatabaseManager.beginRestore();
                 Files.deleteIfExists(db);
                 Files.deleteIfExists(Path.of(db + "-wal"));
@@ -500,7 +502,7 @@ public final class BackupManager {
                 BackupScheduler.start();
                 DeviceAccessPurgeScheduler.start();
             }
-            Servicio.getLogger().info("Geri yükleme başarılı: {}", plan.source().getName());
+            log.info("Geri yükleme başarılı: {}", plan.source().getName());
         }
     }
 

@@ -1,6 +1,6 @@
 package tr.cabro.servicio.util;
 
-import tr.cabro.servicio.Servicio;
+import lombok.extern.slf4j.Slf4j;
 import tr.cabro.servicio.settings.AppSettings;
 
 import javax.sound.sampled.AudioFormat;
@@ -16,6 +16,7 @@ import javax.sound.sampled.SourceDataLine;
  * Ayarlar &gt; Ses'teki anahtar ve seviye uygulanır. Art arda tetiklenen sesler (ör. bir uyarı bildirimi
  * ile POS'un kendi hata sesi) üst üste binmesin diye çok yakın ikinci ses atlanır.
  */
+@Slf4j
 public final class SoundPlayer {
 
     private static final float SAMPLE_RATE = 44100f;
@@ -148,7 +149,7 @@ public final class SoundPlayer {
             line.write(pcm, 0, pcm.length);
             line.drain();
         } catch (Exception e) {
-            Servicio.getLogger().debug("Bildirim sesi çalınamadı: {}", e.getMessage());
+            log.debug("Bildirim sesi çalınamadı: {}", e.getMessage());
         }
     }
 }

@@ -1,5 +1,6 @@
 package tr.cabro.servicio.application.component;
 
+import lombok.extern.slf4j.Slf4j;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.icons.FlatMenuArrowIcon;
 import net.miginfocom.swing.MigLayout;
@@ -43,6 +44,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
+@Slf4j
 public class FormSearchPanel extends JPanel {
 
     private LookAndFeel oldTheme = UIManager.getLookAndFeel();
@@ -227,7 +229,7 @@ public class FormSearchPanel extends JPanel {
                         return null;
                     }
                     // Gerçek bir hata: yerel gruplar kalır, altına bilgi satırı eklenir
-                    Servicio.getLogger().error("Arama sırasında asenkron hata: ", ex);
+                    log.error("Arama sırasında asenkron hata: ", ex);
                     SwingUtilities.invokeLater(() -> {
                         if (seq != searchSeq) return;
                         JLabel error = new JLabel("Kayıtlar aranamadı. Tekrar deneyin.");
@@ -331,7 +333,7 @@ public class FormSearchPanel extends JPanel {
             addRecentGroup("Favori", favoriteF.join(), true);
             updateLayout();
         })).exceptionally(ex -> {
-            Servicio.getLogger().error("Son aramalar yüklenemedi", ex);
+            log.error("Son aramalar yüklenemedi", ex);
             return null;
         });
     }

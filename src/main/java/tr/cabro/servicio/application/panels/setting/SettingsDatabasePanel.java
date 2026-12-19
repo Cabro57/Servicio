@@ -1,5 +1,6 @@
 package tr.cabro.servicio.application.panels.setting;
 
+import lombok.extern.slf4j.Slf4j;
 import tr.cabro.servicio.Servicio;
 import tr.cabro.servicio.application.utils.Toasts;
 import com.formdev.flatlaf.FlatClientProperties;
@@ -36,6 +37,7 @@ import java.util.concurrent.CompletableFuture;
  * planı, yedek klasörü ve geri yüklenebilir yedeklerin listesi. Plan ve klasör makineye özel
  * olduğu için {@code config.json} içinde tutulur ve değiştiği anda zamanlayıcıya uygulanır.
  */
+@Slf4j
 public class SettingsDatabasePanel extends JPanel implements SettingsModal.HeaderActions {
 
     /** Bu kadar günden eski son yedek uyarı rengiyle gösterilir. */
@@ -295,7 +297,7 @@ public class SettingsDatabasePanel extends JPanel implements SettingsModal.Heade
                 try {
                     created = get();
                 } catch (Exception ex) {
-                    Servicio.getLogger().error("Elle yedek alınamadı", ex);
+                    log.error("Elle yedek alınamadı", ex);
                 }
                 refreshBackups();
                 refreshSchedule();

@@ -1,6 +1,6 @@
 package tr.cabro.servicio.service;
 
-import tr.cabro.servicio.Servicio;
+import lombok.extern.slf4j.Slf4j;
 import tr.cabro.servicio.database.repository.DeviceAccessCredentialRepository;
 import tr.cabro.servicio.database.repository.DeviceRepository;
 import tr.cabro.servicio.database.repository.WorkOrderRepository;
@@ -22,6 +22,7 @@ import java.util.concurrent.CompletableFuture;
  * Şifreleme/çözme burada yapılır — repository katmanı ham (şifreli) veriyle, UI/çağıran
  * kod ise her zaman düz metinle çalışır.
  */
+@Slf4j
 public class DeviceAccessCredentialService {
 
     private final DeviceAccessCredentialRepository repository;
@@ -95,7 +96,7 @@ public class DeviceAccessCredentialService {
         for (DeviceAccessCredential credential : expired) {
             repository.purge(credential.getId(), now);
         }
-        Servicio.getLogger().info("Süresi dolan {} cihaz erişim kodu kalıcı olarak silindi.", expired.size());
+        log.info("Süresi dolan {} cihaz erişim kodu kalıcı olarak silindi.", expired.size());
     }
 
     /**
@@ -122,6 +123,6 @@ public class DeviceAccessCredentialService {
             deviceRepository.clearPassword(legacy.getId());
             migrated++;
         }
-        Servicio.getLogger().info("{} cihazın eski şifresi yeni erişim tablosuna taşındı.", migrated);
+        log.info("{} cihazın eski şifresi yeni erişim tablosuna taşındı.", migrated);
     }
 }

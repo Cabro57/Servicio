@@ -1,9 +1,9 @@
 package tr.cabro.servicio.application.panels.setting;
 
+import lombok.extern.slf4j.Slf4j;
 import tr.cabro.servicio.application.utils.Toasts;
 import net.miginfocom.swing.MigLayout;
 import raven.modal.Toast;
-import tr.cabro.servicio.Servicio;
 import tr.cabro.servicio.application.component.SegmentedButtons;
 import tr.cabro.servicio.application.utils.Ikon;
 import tr.cabro.servicio.application.utils.ErrorHandler;
@@ -35,6 +35,7 @@ import java.util.function.Consumer;
  * Ayar makineye bağlıdır ({@code config.json}); aynı veritabanını kullanan iki bilgisayarın
  * yazıcıları farklı olabilir.
  */
+@Slf4j
 public class SettingsPrintingPanel extends JPanel {
 
     /** Yazıcı listesinin bir satırı; {@code name} boşsa sistem varsayılanı. */
@@ -234,7 +235,7 @@ public class SettingsPrintingPanel extends JPanel {
                     }
                 });
             } catch (Exception ex) {
-                Servicio.getLogger().error("Deneme fişi oluşturulamadı", ex);
+                log.error("Deneme fişi oluşturulamadı", ex);
                 SwingUtilities.invokeLater(() -> Toasts.show(this, Toast.Type.ERROR, "Deneme fişi oluşturulamadı."));
             }
         }).exceptionally(ex -> ErrorHandler.handle(this, "Deneme fişi için işletme bilgisi alınamadı", ex));

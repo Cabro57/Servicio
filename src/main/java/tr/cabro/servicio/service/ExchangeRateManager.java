@@ -1,5 +1,6 @@
 package tr.cabro.servicio.service;
 
+import lombok.extern.slf4j.Slf4j;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
@@ -27,6 +28,7 @@ import java.util.concurrent.CompletableFuture;
  * USD/EUR gibi dövizlerin TL karşılığını yönetir. Kur geçmişi tutulmuyor —
  * her güncelleme (manuel ya da TCMB) mevcut satırın üzerine yazıyor.
  */
+@Slf4j
 public class ExchangeRateManager {
 
     private static final String TCMB_URL = "https://www.tcmb.gov.tr/kurlar/today.xml";
@@ -105,7 +107,7 @@ public class ExchangeRateManager {
                 }
             }
         } catch (IOException | ParserConfigurationException | org.xml.sax.SAXException e) {
-            Servicio.getLogger().error("TCMB kur servisi okunamadı: " + e.getMessage(), e);
+            log.error("TCMB kur servisi okunamadı: " + e.getMessage(), e);
         } finally {
             if (conn != null) conn.disconnect();
         }

@@ -1,5 +1,6 @@
 package tr.cabro.servicio.application.panels.workorder;
 
+import lombok.extern.slf4j.Slf4j;
 import com.formdev.flatlaf.FlatClientProperties;
 import net.miginfocom.swing.MigLayout;
 import tr.cabro.servicio.Servicio;
@@ -33,6 +34,7 @@ import java.util.List;
  * erişim kodu) ve durum geçmişi kartı (her geçiş tarihiyle; açık kayıtta tarih tıklanıp düzeltilir).
  * Arıza/tespit artık gövdedeki "1 Arıza ve tespit" adımında ({@link WorkOrderDiagnosisPanel}).
  */
+@Slf4j
 public class WorkOrderInfoPanel extends JPanel {
 
     private WorkOrder workOrder;
@@ -232,7 +234,7 @@ public class WorkOrderInfoPanel extends JPanel {
                     updateAccessLabel();
                 })))
                 .exceptionally(ex -> {
-                    Servicio.getLogger().error("Cihaz erişim kodu yüklenemedi", ex);
+                    log.error("Cihaz erişim kodu yüklenemedi", ex);
                     return null;
                 });
     }
@@ -267,7 +269,7 @@ public class WorkOrderInfoPanel extends JPanel {
                     if (workOrder.getId() != null && workOrder.getId().equals(id)) showHistory(rows);
                 }))
                 .exceptionally(ex -> {
-                    Servicio.getLogger().error("Durum geçmişi yüklenemedi", ex);
+                    log.error("Durum geçmişi yüklenemedi", ex);
                     return null;
                 });
     }

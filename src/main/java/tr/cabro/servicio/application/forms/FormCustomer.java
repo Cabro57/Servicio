@@ -1,5 +1,6 @@
 package tr.cabro.servicio.application.forms;
 
+import lombok.extern.slf4j.Slf4j;
 import tr.cabro.servicio.application.panels.workorder.WorkOrderDeleteDialog;
 import tr.cabro.servicio.application.utils.Toasts;
 import tr.cabro.servicio.application.utils.PrintActions;
@@ -7,7 +8,6 @@ import com.formdev.flatlaf.FlatClientProperties;
 import net.miginfocom.swing.MigLayout;
 import raven.modal.Toast;
 import raven.modal.component.SimpleModalBorder;
-import tr.cabro.servicio.Servicio;
 import tr.cabro.servicio.application.component.table.ActionButtonEditor;
 import tr.cabro.servicio.application.component.table.DynamicActionColumnSupport;
 import tr.cabro.servicio.application.component.table.TableActionEvent;
@@ -60,6 +60,7 @@ import java.util.concurrent.CompletableFuture;
  * seçili bölüm tam genişlikte. Eski düzende üç kart 320px'lik bir kolona üst üste diziliyor,
  * sağdaki tek tablo sıkışıyor ve satış/ödeme/2.el geçmişi hiç görünmüyordu.
  */
+@Slf4j
 public class FormCustomer extends Form {
 
     private static final String SECTION_OVERVIEW = "overview";
@@ -412,7 +413,7 @@ public class FormCustomer extends Form {
                     SwingUtilities.invokeLater(() -> overview.setRecentActivity(activity));
                 })
                 .exceptionally(ex -> {
-                    Servicio.getLogger().error("Müşteri hareketleri yüklenemedi", ex);
+                    log.error("Müşteri hareketleri yüklenemedi", ex);
                     return null;
                 });
 
@@ -430,7 +431,7 @@ public class FormCustomer extends Form {
     }
 
     private Void sectionError(CustomerListSection<?> section, String message, Throwable ex) {
-        Servicio.getLogger().error(message, ex);
+        log.error(message, ex);
         SwingUtilities.invokeLater(() -> section.showError(message));
         return null;
     }
@@ -639,7 +640,7 @@ public class FormCustomer extends Form {
                     String cause = ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage();
                     Toasts.show(this, Toast.Type.ERROR, Messages.get("toast.generic.error", cause));
                 });
-                Servicio.getLogger().error("Servis kayıt hatası", ex);
+                log.error("Servis kayıt hatası", ex);
                 return null;
             });
         }), MODAL_ID);

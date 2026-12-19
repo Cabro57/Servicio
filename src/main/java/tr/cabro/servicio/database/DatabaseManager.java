@@ -1,5 +1,6 @@
 package tr.cabro.servicio.database;
 
+import lombok.extern.slf4j.Slf4j;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import org.flywaydb.core.Flyway;
@@ -34,6 +35,7 @@ import java.util.jar.JarFile;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+@Slf4j
 public class DatabaseManager {
 
     private static HikariDataSource dataSource;
@@ -93,7 +95,7 @@ public class DatabaseManager {
                 Integer bundled = bundledSchemaVersion();
                 if (bundled != null && bundled.equals(appliedSchemaVersion())) {
                     latestSchemaVersion = String.valueOf(bundled);
-                    Servicio.getLogger().info("Veritabanı şeması güncel (v{}), migration denetimi atlandı.", bundled);
+                    log.info("Veritabanı şeması güncel (v{}), migration denetimi atlandı.", bundled);
                     return;
                 }
             }
@@ -115,19 +117,19 @@ public class DatabaseManager {
 
             // Yalnızca gerçekten bekleyen migration varsa; her açılışta alınıp bir öncekini ezmesin.
             if (!isFirstRun && info.pending().length > 0) {
-                Servicio.getLogger().info("Migration öncesi güvenlik yedeği alınıyor...");
+                log.info("Migration öncesi güvenlik yedeği alınıyor...");
                 BackupManager.createQuietly(BackupManager.Kind.PRE_MIGRATE);
             }
 
             MigrateResult result = flyway.migrate();
 
             if (result.migrationsExecuted > 0) {
-                Servicio.getLogger().info("Migration tamamlandı. Versiyon: {} -> {}",
+                log.info("Migration tamamlandı. Versiyon: {} -> {}",
                         result.initialSchemaVersion, result.targetSchemaVersion);
             }
 
         } catch (Exception e) {
-            Servicio.getLogger().error("Veritabanı başlatma hatası", e);
+            log.error("Veritabanı başlatma hatası", e);
             throw new RuntimeException(e);
         }
     }
@@ -171,7 +173,7 @@ public class DatabaseManager {
             }
             return max >= 0 ? max : null;
         } catch (Exception e) {
-            Servicio.getLogger().debug("Paketteki migration sürümü okunamadı; Flyway tam çalışacak.", e);
+            log.debug("Paketteki migration sürümü okunamadı; Flyway tam çalışacak.", e);
             return null;
         }
     }

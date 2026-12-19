@@ -1,5 +1,6 @@
 package tr.cabro.servicio.application.panels.setting;
 
+import lombok.extern.slf4j.Slf4j;
 import com.formdev.flatlaf.FlatClientProperties;
 import net.miginfocom.swing.MigLayout;
 import tr.cabro.servicio.Servicio;
@@ -17,6 +18,7 @@ import java.math.RoundingMode;
  * Ayarlar &gt; Sistem &gt; IMEI Sorgusu: IMEI'den marka/model bulmanın nasıl çalıştığı ve çevrimiçi
  * sorgu (imeidb.xyz) için API anahtarı. Anahtar işletmeye aittir ({@code app_settings}).
  */
+@Slf4j
 public class SettingsImeiPanel extends JPanel {
 
     private final AppSettingService settings = ServiceManager.getAppSettingService();
@@ -99,7 +101,7 @@ public class SettingsImeiPanel extends JPanel {
                         "$Servicio.successColor");
             } else {
                 String reason = ImeiLookupService.userMessage(ex);
-                if (reason == null) Servicio.getLogger().error("IMEI anahtarı denetlenemedi", ex);
+                if (reason == null) log.error("IMEI anahtarı denetlenemedi", ex);
                 showResult(reason != null ? reason : "Anahtar denetlenemedi.", "$Servicio.dangerColor");
             }
         }));

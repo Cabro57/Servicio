@@ -1,5 +1,6 @@
 package tr.cabro.servicio.application.panels.edit;
 
+import lombok.extern.slf4j.Slf4j;
 import tr.cabro.servicio.application.component.Inputs;
 
 import tr.cabro.servicio.model.enums.CategoryScope;
@@ -40,6 +41,7 @@ import java.util.concurrent.CompletableFuture;
  * DİKKAT: {@link #initComponent()} üst sınıfın kurucusundan çağrılır — bu sınıfta ve alt sınıflarda
  * alanlara başlangıç değeri ({@code = ...}) VERİLMEMELİ, aksi halde kurucu bittikten sonra sıfırlanırlar.
  */
+@Slf4j
 public abstract class CatalogItemEditPanel<T> extends AbstractEditPanel<T> {
 
     protected JTextField barcodeField;
@@ -237,7 +239,7 @@ public abstract class CatalogItemEditPanel<T> extends AbstractEditPanel<T> {
             }
             warehouseCombo.setSelectedItem(def);
         })).exceptionally(ex -> {
-            Servicio.getLogger().error("Depo listesi yüklenemedi", ex);
+            log.error("Depo listesi yüklenemedi", ex);
             return null;
         });
     }
@@ -279,7 +281,7 @@ public abstract class CatalogItemEditPanel<T> extends AbstractEditPanel<T> {
             }
             combo.setSelectedItem(target);
         })).exceptionally(ex -> {
-            Servicio.getLogger().error("Firma listesi yüklenemedi", ex);
+            log.error("Firma listesi yüklenemedi", ex);
             return null;
         });
     }
@@ -331,7 +333,7 @@ public abstract class CatalogItemEditPanel<T> extends AbstractEditPanel<T> {
                     .collect(java.util.stream.Collectors.joining("  ·  "));
             currentStockSplit.setText(split.isEmpty() ? "Hiçbir depoda yok" : split);
         })).exceptionally(ex -> {
-            Servicio.getLogger().error("Depo dağılımı okunamadı", ex);
+            log.error("Depo dağılımı okunamadı", ex);
             return null;
         });
     }
@@ -356,7 +358,7 @@ public abstract class CatalogItemEditPanel<T> extends AbstractEditPanel<T> {
                 showBarcodeStatus("icons/circle-check.svg", "Barkod kullanılabilir.", "$Servicio.successColor", true);
             }
         })).exceptionally(ex -> {
-            Servicio.getLogger().error("Barkod kontrolü yapılamadı", ex);
+            log.error("Barkod kontrolü yapılamadı", ex);
             return null;
         });
     }
@@ -384,7 +386,7 @@ public abstract class CatalogItemEditPanel<T> extends AbstractEditPanel<T> {
             }
             categoryCombo.setSelectedItem(target);
         })).exceptionally(ex -> {
-            Servicio.getLogger().error("Kategori listesi yüklenemedi", ex);
+            log.error("Kategori listesi yüklenemedi", ex);
             return null;
         });
     }

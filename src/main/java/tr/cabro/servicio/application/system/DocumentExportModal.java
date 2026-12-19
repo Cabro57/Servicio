@@ -1,5 +1,6 @@
 package tr.cabro.servicio.application.system;
 
+import lombok.extern.slf4j.Slf4j;
 import tr.cabro.servicio.application.component.FormKit;
 
 import tr.cabro.servicio.application.utils.PrintActions;
@@ -8,7 +9,6 @@ import com.formdev.flatlaf.FlatClientProperties;
 import net.miginfocom.swing.MigLayout;
 import raven.modal.Toast;
 import raven.modal.component.SimpleModalBorder;
-import tr.cabro.servicio.Servicio;
 import tr.cabro.servicio.documents.DocumentFormat;
 import tr.cabro.servicio.documents.DocumentRequest;
 import tr.cabro.servicio.documents.DocumentText;
@@ -47,6 +47,7 @@ import java.util.regex.Pattern;
  * "Farklı Kaydet…" dosya seçtirip seçilen filtreye göre PDF, Word ya da RTF yazar (termal fişlerde
  * yalnızca PDF).
  */
+@Slf4j
 public final class DocumentExportModal {
 
     private static final String MODAL_ID = "document_export_modal";
@@ -138,7 +139,7 @@ public final class DocumentExportModal {
                     }
                 });
             } catch (Exception ex) {
-                Servicio.getLogger().error("Belge oluşturma hatası", ex);
+                log.error("Belge oluşturma hatası", ex);
                 SwingUtilities.invokeLater(() -> Toasts.show(owner, Toast.Type.ERROR,
                         Messages.get("toast.document.failed", String.valueOf(ex.getMessage()))));
             }

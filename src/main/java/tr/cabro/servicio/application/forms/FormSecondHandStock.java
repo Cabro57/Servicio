@@ -1,5 +1,6 @@
 package tr.cabro.servicio.application.forms;
 
+import lombok.extern.slf4j.Slf4j;
 import tr.cabro.servicio.application.utils.Toasts;
 import java.util.ArrayList;
 import tr.cabro.servicio.application.component.table.Lookups;
@@ -70,6 +71,7 @@ import java.util.Map;
  * gösterir, "Tümü" filtresiyle tüm alım/satım hareketleri görülebilir.
  */
 @SystemForm(name = "2.el Alım-Satım", description = "İkinci el cihaz alım-satım stok takibi")
+@Slf4j
 public class FormSecondHandStock extends AbstractTableForm {
 
     private final DeviceTransactionService transactionService;
@@ -174,7 +176,7 @@ public class FormSecondHandStock extends AbstractTableForm {
                     oldest >= 30 ? ListSummary.Part.meaning("en eskisi " + oldest + " gündür bekliyor", "Servicio.warningColor")
                             : (stock.isEmpty() ? null : ListSummary.Part.of("en eskisi " + oldest + " gündür stokta")));
         })).exceptionally(ex -> {
-            Servicio.getLogger().error("2.el stok özeti alınamadı", ex);
+            log.error("2.el stok özeti alınamadı", ex);
             return null;
         });
     }
@@ -263,7 +265,7 @@ public class FormSecondHandStock extends AbstractTableForm {
                 refreshLayout();
             });
         }).exceptionally(e -> {
-            Servicio.getLogger().error("2.el alım-satım listesi alınamadı: ", e);
+            log.error("2.el alım-satım listesi alınamadı: ", e);
             SwingUtilities.invokeLater(() -> Toasts.show(this, Toast.Type.ERROR, Messages.get("toast.list.loadFailed")));
             return null;
         });

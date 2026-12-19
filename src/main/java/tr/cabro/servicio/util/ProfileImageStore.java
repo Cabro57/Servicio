@@ -1,5 +1,6 @@
 package tr.cabro.servicio.util;
 
+import lombok.extern.slf4j.Slf4j;
 import com.formdev.flatlaf.util.SystemFileChooser;
 import tr.cabro.servicio.Servicio;
 import tr.cabro.servicio.application.utils.ScaledImageIcon;
@@ -32,6 +33,7 @@ import java.util.function.Consumer;
  * beklemesi yavaş makinelerde (Linux müşteri logu) kilit ekranında ve menü başlığında saniyelerce
  * takılma yapıyordu.
  */
+@Slf4j
 public final class ProfileImageStore {
 
     /** Profil fotoğraflarının tutulduğu alt klasör. */
@@ -127,14 +129,14 @@ public final class ProfileImageStore {
             BufferedImage image = ImageIO.read(file);
             if (image == null) image = readWithToolkit(file);
             if (image == null) {
-                Servicio.getLogger().warn("Görsel okunamadı (desteklenmeyen biçim): " + file.getAbsolutePath());
+                log.warn("Görsel okunamadı (desteklenmeyen biçim): " + file.getAbsolutePath());
                 return null;
             }
             image = ScaledImageIcon.fitWithin(image, MAX_EDGE);
             CACHE.put(file.getAbsolutePath(), new Cached(modified, length, image));
             return image;
         } catch (Exception e) {
-            Servicio.getLogger().warn("Görsel okunamadı: " + file.getAbsolutePath(), e);
+            log.warn("Görsel okunamadı: " + file.getAbsolutePath(), e);
             return null;
         }
     }

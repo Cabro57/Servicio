@@ -1,8 +1,8 @@
 package tr.cabro.servicio.documents;
 
+import lombok.extern.slf4j.Slf4j;
 import com.formdev.flatlaf.extras.FlatSVGIcon;
 import com.lowagie.text.Image;
-import tr.cabro.servicio.Servicio;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -16,6 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * ikonları yüksek çözünürlükte bir görüntüye çizilir ve PDF'e gömülür; renk verilen tondadır
  * (belgeler siyah-beyaz basılır). Aynı ikon+renk bir kez çizilir, sonra önbellekten gelir.
  */
+@Slf4j
 final class PdfIcons {
 
     /** Çizim çözünürlüğü (piksel); PDF'te birkaç punto boyuna küçültülür, baskıda keskin kalır. */
@@ -39,7 +40,7 @@ final class PdfIcons {
             image.scaleAbsolute(size, size);
             return image;
         } catch (Exception e) {
-            Servicio.getLogger().warn("Belge ikonu çizilemedi: " + path, e);
+            log.warn("Belge ikonu çizilemedi: " + path, e);
             return null;
         }
     }

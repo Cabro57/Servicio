@@ -1,5 +1,6 @@
 package tr.cabro.servicio.application.forms;
 
+import lombok.extern.slf4j.Slf4j;
 import tr.cabro.servicio.model.Business;
 import tr.cabro.servicio.application.utils.Toasts;
 import com.formdev.flatlaf.FlatClientProperties;
@@ -7,7 +8,6 @@ import net.miginfocom.swing.MigLayout;
 import raven.modal.ModalDialog;
 import raven.modal.Toast;
 import raven.modal.component.SimpleModalBorder;
-import tr.cabro.servicio.Servicio;
 import tr.cabro.servicio.application.component.ActionButton;
 import tr.cabro.servicio.application.component.CurrencyField;
 import tr.cabro.servicio.application.component.table.DynamicActionColumnSupport;
@@ -97,6 +97,7 @@ import java.util.stream.Collectors;
  * </ul>
  */
 @SystemForm(name = "Satış (POS)", description = "Tezgah üstü satış — barkod okut, sepete ekle, ödeme al")
+@Slf4j
 public class FormPos extends Form {
 
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
@@ -1970,7 +1971,7 @@ public class FormPos extends Form {
                 }
                 SwingUtilities.invokeLater(() -> DesktopHelper.openFile(outFile));
             } catch (Exception ex) {
-                Servicio.getLogger().error("Satış fişi oluşturma hatası", ex);
+                log.error("Satış fişi oluşturma hatası", ex);
                 SwingUtilities.invokeLater(() -> Toasts.show(this, Toast.Type.WARNING, Messages.get("toast.sale.receiptFailed")));
             }
         }).exceptionally(ex -> ErrorHandler.handle(this, "Fiş için işletme bilgisi alınamadı", ex));

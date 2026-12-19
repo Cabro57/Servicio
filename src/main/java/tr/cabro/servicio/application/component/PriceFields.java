@@ -1,5 +1,6 @@
 package tr.cabro.servicio.application.component;
 
+import lombok.extern.slf4j.Slf4j;
 import com.formdev.flatlaf.FlatClientProperties;
 import net.miginfocom.swing.MigLayout;
 import tr.cabro.servicio.Servicio;
@@ -26,6 +27,7 @@ import java.util.Map;
  * Kâr göstergesi yazarken güncellenir (alanın değeri odak çıkınca işlense de metin anlık okunur):
  * kâr tutarı ve alışa göre yüzdesi; satış alıştan düşükse tehlike rengiyle uyarır.
  */
+@Slf4j
 public class PriceFields extends JPanel {
 
     private final Map<String, BigDecimal> rates = new HashMap<>();
@@ -87,7 +89,7 @@ public class PriceFields extends JPanel {
             list.forEach(r -> rates.put(r.getCurrencyCode(), r.getRate()));
             refresh();
         })).exceptionally(ex -> {
-            Servicio.getLogger().error("Döviz kurları yüklenemedi", ex);
+            log.error("Döviz kurları yüklenemedi", ex);
             return null;
         });
     }

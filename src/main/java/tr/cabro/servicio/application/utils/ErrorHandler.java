@@ -1,7 +1,7 @@
 package tr.cabro.servicio.application.utils;
 
+import lombok.extern.slf4j.Slf4j;
 import raven.modal.Toast;
-import tr.cabro.servicio.Servicio;
 import tr.cabro.servicio.service.exception.ValidationException;
 
 import javax.swing.*;
@@ -17,6 +17,7 @@ import java.util.concurrent.ExecutionException;
  * dostu kabul edilip doğrudan gösterilir, diğerleri genel bir mesajla gösterilir ve tam
  * stack trace log'a yazılır.
  */
+@Slf4j
 public final class ErrorHandler {
 
     private ErrorHandler() {
@@ -24,7 +25,7 @@ public final class ErrorHandler {
 
     public static Void handle(Component owner, String logContext, Throwable ex) {
         Throwable root = unwrap(ex);
-        Servicio.getLogger().error(logContext, root);
+        log.error(logContext, root);
 
         String userMessage = (root instanceof ValidationException)
                 ? root.getMessage()

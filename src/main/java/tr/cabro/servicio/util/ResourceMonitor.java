@@ -1,5 +1,6 @@
 package tr.cabro.servicio.util;
 
+import lombok.extern.slf4j.Slf4j;
 import tr.cabro.servicio.Servicio;
 import tr.cabro.servicio.database.DatabaseManager;
 import tr.cabro.servicio.settings.AppSettings;
@@ -31,6 +32,7 @@ import java.util.stream.Stream;
  * </ul>
  * Hiçbir metot hata fırlatmaz: ölçülemeyen değer -1 ya da null döner, arayüz "—" yazar.
  */
+@Slf4j
 public final class ResourceMonitor {
 
     private ResourceMonitor() {}
@@ -81,7 +83,7 @@ public final class ResourceMonitor {
                 }
             }
         } catch (Exception e) {
-            Servicio.getLogger().debug("İşlemci adı okunamadı: {}", e.getMessage());
+            log.debug("İşlemci adı okunamadı: {}", e.getMessage());
         }
         String id = System.getenv("PROCESSOR_IDENTIFIER");
         return id != null && !id.isBlank() ? id : System.getProperty("os.arch", "Bilinmeyen işlemci");

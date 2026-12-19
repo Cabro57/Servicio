@@ -1,7 +1,7 @@
 package tr.cabro.servicio.application.utils;
 
+import lombok.extern.slf4j.Slf4j;
 import raven.modal.Toast;
-import tr.cabro.servicio.Servicio;
 import tr.cabro.servicio.documents.DocumentFormat;
 import tr.cabro.servicio.documents.DocumentRequest;
 import tr.cabro.servicio.documents.PdfDocumentBuilder;
@@ -25,6 +25,7 @@ import java.util.concurrent.CompletionException;
  * yazıcısına gönderilir, sonuç bildirim olarak gösterilir. Hata kullanıcıya bildirilir ama akışı
  * (satış, servis kaydı) hiçbir zaman geri almaz — belge her zaman sonradan yeniden basılabilir.
  */
+@Slf4j
 public final class PrintActions {
 
     /** Yazdırılacak PDF'i üretir (arka planda çağrılır). */
@@ -49,7 +50,7 @@ public final class PrintActions {
                         Toasts.show(owner, Toast.Type.SUCCESS, Messages.get("toast.print.sent", printer))))
                 .exceptionally(ex -> {
                     Throwable cause = ex instanceof CompletionException && ex.getCause() != null ? ex.getCause() : ex;
-                    Servicio.getLogger().error("Yazdırma hatası: {}", jobName, cause);
+                    log.error("Yazdırma hatası: {}", jobName, cause);
                     String reason = cause.getMessage() != null ? cause.getMessage() : cause.getClass().getSimpleName();
                     SwingUtilities.invokeLater(() ->
                             Toasts.show(owner, Toast.Type.ERROR, Messages.get("toast.print.failed", reason)));

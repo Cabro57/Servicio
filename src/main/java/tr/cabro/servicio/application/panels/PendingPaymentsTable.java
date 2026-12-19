@@ -1,5 +1,6 @@
 package tr.cabro.servicio.application.panels;
 
+import lombok.extern.slf4j.Slf4j;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.extras.FlatSVGIcon;
 import net.miginfocom.swing.MigLayout;
@@ -14,7 +15,6 @@ import tr.cabro.servicio.application.tablemodal.GenericTableModel;
 import tr.cabro.servicio.model.WorkOrder;
 import tr.cabro.servicio.model.dto.PageResult;
 import tr.cabro.servicio.service.WorkOrderService;
-import tr.cabro.servicio.Servicio;
 import tr.cabro.servicio.util.Format;
 import tr.cabro.servicio.application.component.table.AppPagination;
 import raven.swingpack.JPagination;
@@ -28,6 +28,7 @@ import java.awt.event.MouseEvent;
 import java.util.Arrays;
 import java.util.List;
 
+@Slf4j
 public class PendingPaymentsTable extends JPanel {
 
     private final WorkOrderService workOrderService;
@@ -53,7 +54,7 @@ public class PendingPaymentsTable extends JPanel {
         workOrderService.getWithDebtPaged(page, ITEMS_PER_PAGE).thenAccept(result ->
                 SwingUtilities.invokeLater(() -> applyPage(result))
         ).exceptionally(ex -> {
-            Servicio.getLogger().error("Bekleyen tahsilatlar yüklenirken hata oluştu", ex);
+            log.error("Bekleyen tahsilatlar yüklenirken hata oluştu", ex);
             return null;
         });
     }

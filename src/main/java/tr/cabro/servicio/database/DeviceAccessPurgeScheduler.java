@@ -1,6 +1,6 @@
 package tr.cabro.servicio.database;
 
-import tr.cabro.servicio.Servicio;
+import lombok.extern.slf4j.Slf4j;
 import tr.cabro.servicio.service.ServiceManager;
 
 import java.util.concurrent.Executors;
@@ -15,6 +15,7 @@ import java.util.concurrent.TimeUnit;
  * {@link BackupScheduler} ile aynı desen: tek daemon thread, açılışta bir kez ve sonrasında
  * sabit aralıklarla çalışır (saatlik kontrol yeterli — süre saat cinsinden tutuluyor).
  */
+@Slf4j
 public class DeviceAccessPurgeScheduler {
 
     private static final long CHECK_INTERVAL_MINUTES = 60;
@@ -45,7 +46,7 @@ public class DeviceAccessPurgeScheduler {
             int purgeHours = ServiceManager.getAppSettingService().getDeviceAccessPurgeHours();
             ServiceManager.getDeviceAccessCredentialService().purgeExpired(purgeHours);
         } catch (Exception e) {
-            Servicio.getLogger().error("Cihaz erişim kodu temizleme hatası: {}", e.getMessage());
+            log.error("Cihaz erişim kodu temizleme hatası: {}", e.getMessage());
         }
     }
 }

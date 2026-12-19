@@ -1,5 +1,6 @@
 package tr.cabro.servicio.application.panels.dashboard;
 
+import lombok.extern.slf4j.Slf4j;
 import com.formdev.flatlaf.FlatClientProperties;
 import net.miginfocom.swing.MigLayout;
 import tr.cabro.servicio.Servicio;
@@ -46,6 +47,7 @@ import java.util.stream.Collectors;
  * servisler (tedarik takibi) ve açık emanetler (gecikmişler kırmızı). Her satır kaydını açar; borçlu satırında doğrudan
  * "Tahsilat" düğmesi vardır.
  */
+@Slf4j
 public class AttentionPanel extends JPanel {
 
     private static final int ROWS = 4;
@@ -137,7 +139,7 @@ public class AttentionPanel extends JPanel {
             }
             select(target, false);
         })).exceptionally(ex -> {
-            Servicio.getLogger().error("Dikkat bekleyenler yüklenemedi", ex);
+            log.error("Dikkat bekleyenler yüklenemedi", ex);
             SwingUtilities.invokeLater(this::renderError);
             return null;
         });

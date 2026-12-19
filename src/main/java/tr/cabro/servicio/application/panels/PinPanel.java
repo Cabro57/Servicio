@@ -1,5 +1,6 @@
 package tr.cabro.servicio.application.panels;
 
+import lombok.extern.slf4j.Slf4j;
 import tr.cabro.servicio.util.SoundPlayer;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.util.UIScale;
@@ -41,6 +42,7 @@ import java.time.format.FormatStyle;
  * Beş yanlış denemeden sonra giriş 30 saniye bekletilir. Açık bir oturum kilitlendiyse alt satır
  * kilit açılınca geri gelecek pencereleri hatırlatır.
  */
+@Slf4j
 public class PinPanel extends Form {
 
     private static final int PIN_LENGTH = 6;
@@ -202,7 +204,7 @@ public class PinPanel extends Form {
     private void loadBusiness() {
         ServiceManager.getBusinessService().get().thenAccept(business -> SwingUtilities.invokeLater(() ->
                 applyBusiness(business.orElse(null)))).exceptionally(ex -> {
-            Servicio.getLogger().warn("Kilit ekranı için işletme bilgisi okunamadı", ex);
+            log.warn("Kilit ekranı için işletme bilgisi okunamadı", ex);
             return null;
         });
     }
@@ -304,7 +306,7 @@ public class PinPanel extends Form {
             verifying = false;
             pin.setLength(0);
             if (ex != null) {
-                Servicio.getLogger().error("PIN doğrulanamadı", ex);
+                log.error("PIN doğrulanamadı", ex);
                 dots.setFilled(0, false);
                 setStatus("PIN denetlenemedi. Tekrar deneyin; sürerse uygulamayı yeniden başlatın.",
                         "icons/circle-alert.svg", "Servicio.dangerColor");

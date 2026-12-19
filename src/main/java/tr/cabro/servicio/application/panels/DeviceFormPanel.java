@@ -1,5 +1,6 @@
 package tr.cabro.servicio.application.panels;
 
+import lombok.extern.slf4j.Slf4j;
 import tr.cabro.servicio.application.utils.Popups;
 
 import com.formdev.flatlaf.FlatClientProperties;
@@ -54,6 +55,7 @@ import java.util.Optional;
  * Aksesuarlar {@link Device#getAccessory()} alanına virgülle ayrılmış düz metin olarak yazılır
  * ("Şarj aleti, Kılıf, Ekranda çizik"); eski serbest metin kayıtlar da aynı alanda açılır.
  */
+@Slf4j
 public class DeviceFormPanel extends JPanel {
 
     /** Tezgâhta en sık teslim alınan aksesuarlar; metinde bu adlarla geçenler çip olarak işaretlenir. */
@@ -301,7 +303,7 @@ public class DeviceFormPanel extends JPanel {
                     showStatus("icons/circle-x.svg", "Arama yapılamadı; bilgileri elle girebilirsiniz.", "$Servicio.dangerColor");
                 }
             });
-            Servicio.getLogger().error("Seri no araması başarısız", ex);
+            log.error("Seri no araması başarısız", ex);
             return null;
         });
     }
@@ -336,7 +338,7 @@ public class DeviceFormPanel extends JPanel {
                 showStatus("icons/circle-check.svg", "Sistemde kayıtlı, bilgiler dolduruldu", detail.toString(), "$Servicio.successColor");
             }
         })).exceptionally(ex -> {
-            Servicio.getLogger().error("Cihaz servis geçmişi yüklenemedi", ex);
+            log.error("Cihaz servis geçmişi yüklenemedi", ex);
             return null;
         });
     }
@@ -362,7 +364,7 @@ public class DeviceFormPanel extends JPanel {
             String newDevice = "Sistemde kayıtlı değil; yeni cihaz olarak kaydedilecek.";
             if (ex != null) {
                 String reason = ImeiLookupService.userMessage(ex);
-                if (reason == null) Servicio.getLogger().error("IMEI model sorgusu başarısız", ex);
+                if (reason == null) log.error("IMEI model sorgusu başarısız", ex);
                 showStatus("icons/triangle-alert.svg", newDevice,
                         reason != null ? reason : "IMEI'den model bulunamadı; bilgileri elle girin.", "$Servicio.warningColor");
             } else if (match == null || match.isEmpty()) {
@@ -545,7 +547,7 @@ public class DeviceFormPanel extends JPanel {
                 pendingDevice = null;
             }
         })).exceptionally(ex -> {
-            Servicio.getLogger().error("Cihaz türleri yüklenemedi", ex);
+            log.error("Cihaz türleri yüklenemedi", ex);
             return null;
         });
     }
@@ -588,7 +590,7 @@ public class DeviceFormPanel extends JPanel {
                 }
             });
         }).exceptionally(ex -> {
-            Servicio.getLogger().error("Markalar yüklenemedi", ex);
+            log.error("Markalar yüklenemedi", ex);
             return null;
         });
     }

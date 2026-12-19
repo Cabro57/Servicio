@@ -1,5 +1,6 @@
 package tr.cabro.servicio.application.forms;
 
+import lombok.extern.slf4j.Slf4j;
 import tr.cabro.servicio.model.Business;
 import tr.cabro.servicio.application.utils.Toasts;
 import com.formdev.flatlaf.FlatClientProperties;
@@ -53,6 +54,7 @@ import java.util.List;
  * satırında), sağda ödeme özeti, ödemeler ve bu satışa bağlı iadeler.
  * <p>İadede tutarlar eksi saklanır; ekranda yön etiketten okunur, tutarlar pozitif gösterilir.
  */
+@Slf4j
 public class FormSale extends Form {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("dd.MM HH:mm");
@@ -335,7 +337,7 @@ public class FormSale extends Form {
                         new ReceiptPdfRenderer().render(content, outFile);
                         SwingUtilities.invokeLater(() -> DesktopHelper.openFile(outFile));
                     } catch (Exception ex) {
-                        Servicio.getLogger().error("Satış fişi oluşturma hatası", ex);
+                        log.error("Satış fişi oluşturma hatası", ex);
                         SwingUtilities.invokeLater(() -> Toasts.show(this, Toast.Type.WARNING, Messages.get("toast.receipt.failed", ex.getMessage())));
                     }
                 })).exceptionally(ex -> ErrorHandler.handle(this, "Fiş oluşturulamadı", ex));

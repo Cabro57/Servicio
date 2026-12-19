@@ -1,8 +1,8 @@
 package tr.cabro.servicio.application.panels.dashboard;
 
+import lombok.extern.slf4j.Slf4j;
 import net.miginfocom.swing.MigLayout;
 import raven.swingpack.JPagination;
-import tr.cabro.servicio.Servicio;
 import tr.cabro.servicio.application.component.table.AppPagination;
 import tr.cabro.servicio.application.forms.FormWorkOrder;
 import tr.cabro.servicio.application.forms.FormWorkOrders;
@@ -22,6 +22,7 @@ import javax.swing.*;
  * listesindeki dili taşır: durum noktası, müşteri ve cihaz, sağda durum ve ödeme çipi. Bir durumda
  * çok uzun süre bekleyen iş alt satırda uyarı rengine döner.
  */
+@Slf4j
 public class ActiveServicesPanel extends JPanel {
 
     private static final int ROWS_PER_PAGE = 5;
@@ -69,7 +70,7 @@ public class ActiveServicesPanel extends JPanel {
         workOrderService.getOpenPaged(page, ROWS_PER_PAGE).thenAccept(result ->
                 SwingUtilities.invokeLater(() -> apply(result))
         ).exceptionally(ex -> {
-            Servicio.getLogger().error("Aktif servisler yüklenirken hata oluştu", ex);
+            log.error("Aktif servisler yüklenirken hata oluştu", ex);
             SwingUtilities.invokeLater(() -> {
                 list.removeAll();
                 list.add(DashboardUi.emptyState("Liste yüklenemedi", "Veritabanına ulaşılamadı."));

@@ -1,5 +1,6 @@
 package tr.cabro.servicio.service;
 
+import lombok.extern.slf4j.Slf4j;
 import tr.cabro.servicio.application.menu.MyDrawerBuilder;
 import tr.cabro.servicio.database.repository.UserRepository;
 import tr.cabro.servicio.model.User;
@@ -10,6 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
+@Slf4j
 public class UserService {
 
     private final UserRepository repository;
@@ -205,9 +207,9 @@ public class UserService {
             if (f == null || !f.isFile()) return false;
             repository.setPassword(1L, PasswordUtil.hash(newPin));
             if (!f.delete()) {
-                tr.cabro.servicio.Servicio.getLogger().warn("PIN sıfırlama dosyası silinemedi: {}", f.getAbsolutePath());
+                log.warn("PIN sıfırlama dosyası silinemedi: {}", f.getAbsolutePath());
             }
-            tr.cabro.servicio.Servicio.getLogger().warn("PIN, veri klasöründeki sıfırlama dosyasıyla sıfırlandı");
+            log.warn("PIN, veri klasöründeki sıfırlama dosyasıyla sıfırlandı");
             return true;
         });
     }

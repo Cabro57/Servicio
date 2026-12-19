@@ -1,11 +1,11 @@
 package tr.cabro.servicio.application.panels.workorder;
 
+import lombok.extern.slf4j.Slf4j;
 import tr.cabro.servicio.application.utils.Toasts;
 import com.formdev.flatlaf.FlatClientProperties;
 import net.miginfocom.swing.MigLayout;
 import tr.cabro.servicio.application.component.DateTimeField;
 import raven.modal.Toast;
-import tr.cabro.servicio.Servicio;
 import tr.cabro.servicio.application.component.CurrencyField;
 import tr.cabro.servicio.application.component.table.DynamicActionColumnSupport;
 import tr.cabro.servicio.application.tablemodal.ColumnDef;
@@ -48,6 +48,7 @@ import java.util.Locale;
  * {@link #refresh()} hem kendi ödeme akışlarından hem de {@link WorkOrderItemsPanel}'in
  * kalem ekleme/düzenleme/silme sonrası callback'inden çağrılır (kalan bakiye kalem toplamına bağlı).
  */
+@Slf4j
 public class WorkOrderPaymentsPanel extends JPanel {
 
     private final WorkOrder workOrder;
@@ -249,7 +250,7 @@ public class WorkOrderPaymentsPanel extends JPanel {
                 });
             } catch (Exception ex) {
                 SwingUtilities.invokeLater(() -> Toasts.show(this, Toast.Type.ERROR, Messages.get("toast.receipt.failed", ex.getMessage())));
-                Servicio.getLogger().error("Tahsilat fişi oluşturma hatası", ex);
+                log.error("Tahsilat fişi oluşturma hatası", ex);
             }
         }).exceptionally(ex -> ErrorHandler.handle(this, "Tahsilat fişi oluşturulamadı", ex));
     }

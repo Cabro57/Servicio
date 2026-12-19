@@ -1,5 +1,6 @@
 package tr.cabro.servicio.application.component;
 
+import lombok.extern.slf4j.Slf4j;
 import com.formdev.flatlaf.FlatClientProperties;
 import net.miginfocom.swing.MigLayout;
 import tr.cabro.servicio.Servicio;
@@ -19,6 +20,7 @@ import java.math.BigDecimal;
  * Bakiye kendi içinde yüklenir; cihaz sayısını ise cihazları zaten yükleyen form
  * {@link #setDeviceCount(int)} ile bildirir.
  */
+@Slf4j
 public class CustomerSummaryPanel extends JPanel {
 
     private final JLabel balanceLabel = new JLabel();
@@ -82,7 +84,7 @@ public class CustomerSummaryPanel extends JPanel {
                 }))
                 .exceptionally(ex -> {
                     SwingUtilities.invokeLater(() -> { if (token == loadToken) balanceLabel.setText(""); });
-                    Servicio.getLogger().error("Müşteri bakiyesi yüklenemedi", ex);
+                    log.error("Müşteri bakiyesi yüklenemedi", ex);
                     return null;
                 });
     }
