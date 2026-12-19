@@ -3,6 +3,8 @@ package tr.cabro.servicio.settings;
 import lombok.Getter;
 import lombok.Setter;
 import tr.cabro.servicio.model.enums.BackupMode;
+import tr.cabro.servicio.model.enums.DatabaseMode;
+import tr.cabro.servicio.util.CryptoUtil;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,7 +26,7 @@ import java.util.List;
 public class AppConfig {
 
     /** Dosya biçimi sürümü. Yapı değiştiğinde artırılır ve {@link ConfigMigrations}'a geçiş eklenir. */
-    public static final int CURRENT_SCHEMA_VERSION = 2;
+    public static final int CURRENT_SCHEMA_VERSION = 3;
 
     private int schemaVersion = CURRENT_SCHEMA_VERSION;
 
@@ -34,6 +36,7 @@ public class AppConfig {
     private Update update = new Update();
     private Printing printing = new Printing();
     private Sound sound = new Sound();
+    private Database database = new Database();
 
     /**
      * Elle düzenlenmiş ya da eksik bir dosyadan sonra {@code null} kalan blokları varsayılana çeker.
@@ -46,10 +49,12 @@ public class AppConfig {
         if (update == null) update = new Update();
         if (printing == null) printing = new Printing();
         if (sound == null) sound = new Sound();
+        if (database == null) database = new Database();
         ui.normalize();
         backup.normalize();
         printing.normalize();
         sound.normalize();
+        database.normalize();
     }
 
     /** Arayüz tercihleri — pencere, tema, arama geçmişi. */
@@ -188,6 +193,51 @@ public class AppConfig {
 
         void normalize() {
             volume = Math.max(0, Math.min(100, volume));
+        }
+    }
+
+    /**
+     * Veritabanı bağlantısı: yerel SQLite dosyası ya da uzak PostgreSQL. Makineye özgüdür (her
+     * bilgisayar kendi modunu seçer); şifre düz metin tutulmaz, {@link CryptoUtil} ile şifrelenir.
+     * Mod değişikliği uygulamanın yeniden başlatılmasıyla geçerli olur.
+     */
+    @Getter
+    @Setter
+    public static class Database {
+
+        public static final int DEFAULT_PORT = 5432;
+
+        private DatabaseMode mode = DatabaseMode.LOCAL;
+        private String host = "";
+        private int port = DEFAULT_PORT;
+        private String database = "servicio";
+        private String user = "";
+        /** AES-GCM ile şifrelenmiş, base64; düz metin şifre için {@link #setPassword(String)} kullan. */
+        private String encryptedPassword = "";
+        /** PostgreSQL {@code sslmode}: disable | allow | prefer | require | verify-ca | verify-full. */
+        private String sslMode = "prefer";
+
+        public boolean isRemote() {
+            return mode == DatabaseMode.REMOTE;
+        }
+
+        public void setPassword(String plain) {
+            encryptedPassword = plain == null || plain.isEmpty() ? "" : CryptoUtil.encrypt(plain);
+        }
+
+        /** Şifrenin çözülmüş hali; kayıtlı şifre yoksa boş metin. */
+        public String password() {
+            return encryptedPassword == null || encryptedPassword.isEmpty() ? "" : CryptoUtil.decrypt(encryptedPassword);
+        }
+
+        void normalize() {
+            if (mode == null) mode = DatabaseMode.LOCAL;
+            if (host == null) host = "";
+            if (port <= 0 || port > 65535) port = DEFAULT_PORT;
+            if (database == null || database.isBlank()) database = "servicio";
+            if (user == null) user = "";
+            if (encryptedPassword == null) encryptedPassword = "";
+            if (sslMode == null || sslMode.isBlank()) sslMode = "prefer";
         }
     }
 }

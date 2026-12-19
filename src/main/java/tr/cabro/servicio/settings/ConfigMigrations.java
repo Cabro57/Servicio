@@ -18,6 +18,7 @@ import java.util.prefs.Preferences;
  * <p>
  * İki ayrı geçiş var:
  * <ol>
+ *   <li><b>Şema v2 → v3:</b> yeni {@code database} bloğu varsayılanla (yerel mod) eklenir.</li>
  *   <li><b>Şema v1 → v2:</b> okaeri döneminden kalan düz (gruplanmamış) anahtarlar yeni bloklara taşınır.</li>
  *   <li><b>Registry tasfiyesi:</b> Tema/vurgu rengi/arama geçmişi {@code /raven-flatlaf-demo}, atlanan
  *       güncelleme sürümü {@code /tr/cabro/servicio} düğümünde tutuluyordu. Değerler okunup dosyaya
@@ -56,9 +57,15 @@ public final class ConfigMigrations {
         AppConfig config;
         boolean changed;
 
-        if (version < AppConfig.CURRENT_SCHEMA_VERSION) {
+        if (version < 2) {
             log.info("Ayar dosyası şema v{} → v{} taşınıyor", version, AppConfig.CURRENT_SCHEMA_VERSION);
             config = fromLegacyFlatFormat(root);
+            changed = true;
+        } else if (version < AppConfig.CURRENT_SCHEMA_VERSION) {
+            // v2 → v3: yeni "database" bloğu eklendi; yoksa normalize() varsayılanı (LOCAL) koyar
+            log.info("Ayar dosyası şema v{} → v{} taşınıyor", version, AppConfig.CURRENT_SCHEMA_VERSION);
+            config = gson.fromJson(root, AppConfig.class);
+            if (config == null) config = new AppConfig();
             changed = true;
         } else {
             config = gson.fromJson(root, AppConfig.class);

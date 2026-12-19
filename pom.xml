@@ -223,6 +223,17 @@
             <artifactId>flyway-database-nc-sqlite</artifactId>
             <version>12.9.0</version>
         </dependency>
+        <!-- Uzak (PostgreSQL) mod: Flyway modülü flyway-core ile AYNI sürümde olmalı -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+            <version>12.9.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>42.7.15</version>
+        </dependency>
         <dependency>
             <groupId>com.formdev</groupId>
             <artifactId>flatlaf</artifactId>

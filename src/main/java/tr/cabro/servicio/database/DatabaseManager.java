@@ -14,10 +14,13 @@ import org.jdbi.v3.core.Jdbi;
 import org.jdbi.v3.sqlite3.SQLitePlugin;
 import org.jdbi.v3.sqlobject.SqlObjectPlugin;
 import tr.cabro.servicio.Servicio;
+import tr.cabro.servicio.database.argument.BooleanArgumentFactory;
 import tr.cabro.servicio.database.argument.LocalDateTimeArgumentFactory;
 import tr.cabro.servicio.database.mapper.SQLiteBigDecimalMapper;
 import tr.cabro.servicio.database.mapper.SQLiteDateMapper;
 import tr.cabro.servicio.database.mapper.SQLiteDateTimeMapper;
+import tr.cabro.servicio.settings.AppConfig;
+import tr.cabro.servicio.settings.AppSettings;
 
 import java.io.File;
 import java.math.BigDecimal;
@@ -43,38 +46,29 @@ public class DatabaseManager {
     private static Jdbi jdbi;
     private static volatile boolean restoring;
     private static volatile String latestSchemaVersion;
+    /** Açık olan veritabanının lehçesi; mod değişikliği yeniden başlatma gerektirdiği için süreç boyunca sabit. */
+    private static volatile SqlDialect dialect = SqlDialect.SQLITE;
 
     // --- BAŞLATMA VE AYARLAR (Config + Initializer Birleşimi) ---
 
     public static void initialize() {
         try {
-            // 1. Klasör kontrolü
-            File dbFile = databaseFile();
-            File dbFolder = dbFile.getParentFile();
-            if (!dbFolder.exists()) dbFolder.mkdirs();
+            AppConfig.Database dbConfig = AppSettings.get().getDatabase();
+            dialect = SqlDialect.of(dbConfig.getMode());
 
-            boolean isFirstRun = !dbFile.exists();
-            String dbPath = dbFile.getAbsolutePath();
-
-            // Native kütüphane her açılışta geçici klasöre çıkarılmasın (ilk bağlantıdan önce olmalı)
-            SqliteNativeLibrary.prepare(Servicio.getInstance().getDataFolder());
-
-            // 2. HikariCP Ayarları (SQLite Odaklı)
-            HikariConfig config = new HikariConfig();
-            config.setJdbcUrl("jdbc:sqlite:" + dbPath);
-
-            config.setPoolName("Servicio-SQLite-Pool");
-            config.setMaximumPoolSize(1); // SQLite için tek bağlantı
-            config.setConnectionTimeout(30000);
-            config.setLeakDetectionThreshold(2000);
-
-            // Performans Ayarları (WAL Modu)
-            config.addDataSourceProperty("journal_mode", "WAL");
-            config.addDataSourceProperty("synchronous", "NORMAL");
-            config.addDataSourceProperty("foreign_keys", "true");
-            config.addDataSourceProperty("busy_timeout", "30000");
-
-            dataSource = new HikariDataSource(config);
+            boolean isFirstRun;
+            if (dialect == SqlDialect.POSTGRESQL) {
+                dataSource = new HikariDataSource(RemoteDatabase.hikariConfig(dbConfig));
+                log.info("Uzak veritabanı (PostgreSQL) kullanılıyor: {}:{}/{}",
+                        dbConfig.getHost(), dbConfig.getPort(), dbConfig.getDatabase());
+                isFirstRun = false; // sunucudaki şemayı Flyway/appliedSchemaVersion belirler
+            } else {
+                File dbFile = databaseFile();
+                File dbFolder = dbFile.getParentFile();
+                if (!dbFolder.exists()) dbFolder.mkdirs();
+                isFirstRun = !dbFile.exists();
+                dataSource = new HikariDataSource(sqliteConfig(dbFile));
+            }
 
             // Jdbi bir kez kurulur ve bağlantıyı her seferinde o anki havuzdan ister. Geri yüklemede havuz
             // yenilense de servislerin ve ekranların elindeki repository'ler kapanmış havuza bağlı kalmaz.
@@ -83,8 +77,9 @@ public class DatabaseManager {
 
                 // Gerekli eklentileri yükle
                 jdbi.installPlugin(new SqlObjectPlugin());
-                jdbi.installPlugin(new SQLitePlugin());
+                if (dialect == SqlDialect.SQLITE) jdbi.installPlugin(new SQLitePlugin());
                 jdbi.registerArgument(new LocalDateTimeArgumentFactory());
+                jdbi.registerArgument(new BooleanArgumentFactory());
                 jdbi.registerColumnMapper(LocalDateTime.class, new SQLiteDateTimeMapper());
                 jdbi.registerColumnMapper(LocalDate.class, new SQLiteDateMapper());
                 jdbi.registerColumnMapper(BigDecimal.class, new SQLiteBigDecimalMapper());
@@ -103,7 +98,7 @@ public class DatabaseManager {
             // 4. Migration (Flyway) ve migration öncesi yedek
             Flyway flyway = Flyway.configure()
                     .dataSource(dataSource)
-                    .locations("classpath:db/migration")
+                    .locations("classpath:" + dialect.migrationDir())
                     .baselineOnMigrate(true)
                     .load();
 
@@ -116,9 +111,14 @@ public class DatabaseManager {
                     .orElse(null);
 
             // Yalnızca gerçekten bekleyen migration varsa; her açılışta alınıp bir öncekini ezmesin.
+            // Uzak modda yedek kopya aşama 5'te (DatabaseTransfer) gelecek; SQLite dosyası kopyalanamaz.
             if (!isFirstRun && info.pending().length > 0) {
-                log.info("Migration öncesi güvenlik yedeği alınıyor...");
-                BackupManager.createQuietly(BackupManager.Kind.PRE_MIGRATE);
+                if (dialect == SqlDialect.SQLITE) {
+                    log.info("Migration öncesi güvenlik yedeği alınıyor...");
+                    BackupManager.createQuietly(BackupManager.Kind.PRE_MIGRATE);
+                } else {
+                    log.warn("Uzak veritabanında bekleyen migration var; yedek kopya henüz desteklenmiyor.");
+                }
             }
 
             MigrateResult result = flyway.migrate();
@@ -134,9 +134,33 @@ public class DatabaseManager {
         }
     }
 
+    private static HikariConfig sqliteConfig(File dbFile) {
+        // Native kütüphane her açılışta geçici klasöre çıkarılmasın (ilk bağlantıdan önce olmalı)
+        SqliteNativeLibrary.prepare(Servicio.getInstance().getDataFolder());
+
+        HikariConfig config = new HikariConfig();
+        config.setJdbcUrl("jdbc:sqlite:" + dbFile.getAbsolutePath());
+
+        config.setPoolName("Servicio-SQLite-Pool");
+        config.setMaximumPoolSize(1); // SQLite için tek bağlantı
+        config.setConnectionTimeout(30000);
+        config.setLeakDetectionThreshold(2000);
+
+        // Performans Ayarları (WAL Modu)
+        config.addDataSourceProperty("journal_mode", "WAL");
+        config.addDataSourceProperty("synchronous", "NORMAL");
+        config.addDataSourceProperty("foreign_keys", "true");
+        config.addDataSourceProperty("busy_timeout", "30000");
+        return config;
+    }
+
+    /** Açık veritabanının SQL lehçesi (bkz. {@link SqlDialect#current()}). */
+    static SqlDialect dialect() {
+        return dialect;
+    }
+
     /** {@code db/migration/V<n>__*.sql} adlarıyla birebir eşleşir. */
     private static final Pattern MIGRATION_FILE = Pattern.compile("V(\\d+)__.+\\.sql");
-    private static final String MIGRATION_DIR = "db/migration/";
 
     /**
      * Uygulama jar'ındaki en yüksek migration sürümü. Flyway'in kendisi her açılışta ~550 ms harcıyor
@@ -152,6 +176,7 @@ public class DatabaseManager {
      * </ul>
      */
     private static Integer bundledSchemaVersion() {
+        final String migrationDir = dialect.migrationDir() + "/";
         try {
             var source = DatabaseManager.class.getProtectionDomain().getCodeSource();
             if (source == null) return null;
@@ -163,8 +188,8 @@ public class DatabaseManager {
                 Enumeration<JarEntry> entries = jar.entries();
                 while (entries.hasMoreElements()) {
                     String name = entries.nextElement().getName();
-                    if (!name.startsWith(MIGRATION_DIR) || name.length() == MIGRATION_DIR.length()) continue;
-                    String file = name.substring(MIGRATION_DIR.length());
+                    if (!name.startsWith(migrationDir) || name.length() == migrationDir.length()) continue;
+                    String file = name.substring(migrationDir.length());
                     if (file.endsWith("/")) continue;
                     Matcher m = MIGRATION_FILE.matcher(file);
                     if (!m.matches()) return null;
