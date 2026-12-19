@@ -58,9 +58,7 @@ public class DatabaseManager {
 
             boolean isFirstRun;
             if (dialect == SqlDialect.POSTGRESQL) {
-                dataSource = new HikariDataSource(RemoteDatabase.hikariConfig(dbConfig));
-                log.info("Uzak veritabanı (PostgreSQL) kullanılıyor: {}:{}/{}",
-                        dbConfig.getHost(), dbConfig.getPort(), dbConfig.getDatabase());
+                dataSource = connectRemote(dbConfig);
                 isFirstRun = false; // sunucudaki şemayı Flyway/appliedSchemaVersion belirler
             } else {
                 File dbFile = databaseFile();
@@ -96,10 +94,12 @@ public class DatabaseManager {
             }
 
             // 4. Migration (Flyway) ve migration öncesi yedek
+            // Uzak modda baselineOnMigrate KAPALI: başka bir uygulamanın tabloları olan dolu bir veritabanına
+            // baseline atılıp V30 onların üstüne uygulanmasın (bkz. checkRemoteIsServicio).
             Flyway flyway = Flyway.configure()
                     .dataSource(dataSource)
                     .locations("classpath:" + dialect.migrationDir())
-                    .baselineOnMigrate(true)
+                    .baselineOnMigrate(dialect == SqlDialect.SQLITE)
                     .load();
 
             MigrationInfoService info = flyway.info();
@@ -109,6 +109,10 @@ public class DatabaseManager {
                     .max(Comparator.naturalOrder())
                     .map(MigrationVersion::getVersion)
                     .orElse(null);
+
+            if (dialect == SqlDialect.POSTGRESQL) {
+                checkRemoteSchemaNotNewer(dataSource, latestSchemaVersion);
+            }
 
             // Yalnızca gerçekten bekleyen migration varsa; her açılışta alınıp bir öncekini ezmesin.
             // Uzak modda yedek kopya aşama 5'te (DatabaseTransfer) gelecek; SQLite dosyası kopyalanamaz.
@@ -128,10 +132,100 @@ public class DatabaseManager {
                         result.initialSchemaVersion, result.targetSchemaVersion);
             }
 
+        } catch (RemoteDatabaseException e) {
+            // Kullanıcıya anlatılabilir uzak veritabanı hatası: açılış akışı ayrı yakalar (yığın izi yok)
+            closeQuietly();
+            log.error("Uzak veritabanı kullanılamıyor: {}", e.getMessage());
+            throw e;
         } catch (Exception e) {
+            if (dialect == SqlDialect.POSTGRESQL && isConnectionFailure(e)) {
+                closeQuietly();
+                RemoteDatabaseUnavailableException unavailable = new RemoteDatabaseUnavailableException(
+                        "Veritabanı sunucusuna bağlanılamadı. Adres, port, kullanıcı ve şifreyi ve sunucunun "
+                                + "açık olduğunu denetleyin.", e);
+                log.error("Uzak veritabanına bağlanılamadı", e);
+                throw unavailable;
+            }
             log.error("Veritabanı başlatma hatası", e);
             throw new RuntimeException(e);
         }
+    }
+
+    /**
+     * Uzak havuzu açar ve Servicio'ya ait bir veritabanı olduğunu doğrular. Havuz bağlantı kuramazsa
+     * {@link RemoteDatabaseUnavailableException} fırlatır.
+     */
+    private static HikariDataSource connectRemote(AppConfig.Database dbConfig) {
+        log.info("Uzak veritabanı (PostgreSQL) kullanılıyor: {}:{}/{}",
+                dbConfig.getHost(), dbConfig.getPort(), dbConfig.getDatabase());
+        HikariDataSource ds;
+        try {
+            ds = new HikariDataSource(RemoteDatabase.hikariConfig(dbConfig));
+        } catch (RuntimeException e) {
+            throw new RemoteDatabaseUnavailableException(
+                    "Veritabanı sunucusuna bağlanılamadı. Adres, port, kullanıcı ve şifreyi ve sunucunun "
+                            + "açık olduğunu denetleyin.", e);
+        }
+        try (Connection c = ds.getConnection()) {
+            checkRemoteIsServicio(c);
+        } catch (SQLException e) {
+            ds.close();
+            throw new RemoteDatabaseUnavailableException("Veritabanı sunucusuna bağlanılamadı.", e);
+        } catch (RuntimeException e) {
+            ds.close();
+            throw e;
+        }
+        return ds;
+    }
+
+    /**
+     * Uzak veritabanı ya boş (Flyway kuracak) ya da zaten Servicio'nun olmalı. Boş değilse ve Servicio'ya
+     * ait görünmüyorsa reddedilir; Flyway başka bir uygulamanın tabloları üstüne şema kurmaz.
+     */
+    static void checkRemoteIsServicio(Connection c) throws SQLException {
+        java.util.Set<String> tables = new java.util.HashSet<>();
+        try (Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery("SELECT table_name FROM information_schema.tables "
+                     + "WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'")) {
+            while (rs.next()) tables.add(rs.getString(1));
+        }
+        if (tables.isEmpty()) return;
+        boolean servicio = tables.contains("flyway_schema_history")
+                && tables.contains("work_orders") && tables.contains("app_settings");
+        if (!servicio) {
+            throw new RemoteDatabaseRejectedException(RemoteDatabaseRejectedException.Reason.NOT_SERVICIO,
+                    "Bu veritabanı boş değil ve Servicio'ya ait değil.");
+        }
+    }
+
+    /** Sunucudaki şema bu uygulamadan yeniyse bağlanmayı reddeder (eski istemci veriyi bozmasın). */
+    static void checkRemoteSchemaNotNewer(javax.sql.DataSource ds, String latestBundled) {
+        Integer applied = appliedSchemaVersion(ds);
+        if (applied == null || latestBundled == null) return;
+        if (applied > Integer.parseInt(latestBundled)) {
+            throw new RemoteDatabaseRejectedException(RemoteDatabaseRejectedException.Reason.SCHEMA_TOO_NEW,
+                    "Sunucudaki veritabanı daha yeni bir Servicio sürümüyle güncellenmiş. "
+                            + "Bu bilgisayardaki uygulamayı güncelleyin.");
+        }
+    }
+
+    private static boolean isConnectionFailure(Throwable t) {
+        for (; t != null; t = t.getCause()) {
+            if (t instanceof java.sql.SQLTransientConnectionException
+                    || t instanceof java.sql.SQLNonTransientConnectionException) return true;
+            if (t instanceof SQLException se && se.getSQLState() != null
+                    && (se.getSQLState().startsWith("08") || se.getSQLState().startsWith("28"))) return true;
+        }
+        return false;
+    }
+
+    private static void closeQuietly() {
+        try {
+            if (dataSource != null) dataSource.close();
+        } catch (Exception ignored) {
+            // zaten başarısız bir açılış; asıl hata fırlatılacak
+        }
+        dataSource = null;
     }
 
     private static HikariConfig sqliteConfig(File dbFile) {
@@ -208,10 +302,15 @@ public class DatabaseManager {
      * kaydı varsa ya da tablo okunamazsa {@code null}: Flyway durumu kendisi ele alsın.
      */
     private static Integer appliedSchemaVersion() {
-        String sql = "SELECT CASE WHEN EXISTS (SELECT 1 FROM flyway_schema_history WHERE success = 0) THEN NULL "
+        return appliedSchemaVersion(dataSource);
+    }
+
+    static Integer appliedSchemaVersion(javax.sql.DataSource ds) {
+        // FALSE/TRUE her iki lehçede geçerli (SQLite 3.23+, PostgreSQL boolean); "success = 0" PostgreSQL'de hata verir
+        String sql = "SELECT CASE WHEN EXISTS (SELECT 1 FROM flyway_schema_history WHERE success = FALSE) THEN NULL "
                 + "ELSE (SELECT MAX(CAST(version AS INTEGER)) FROM flyway_schema_history "
-                + "WHERE success = 1 AND version IS NOT NULL) END";
-        try (Connection conn = dataSource.getConnection();
+                + "WHERE success = TRUE AND version IS NOT NULL) END";
+        try (Connection conn = ds.getConnection();
              Statement st = conn.createStatement();
              ResultSet rs = st.executeQuery(sql)) {
             if (!rs.next()) return null;
