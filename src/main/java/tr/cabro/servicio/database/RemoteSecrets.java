@@ -49,15 +49,15 @@ public final class RemoteSecrets {
 
     /**
      * Sunucudaki anahtarı yerel anahtar dosyasına yazar. Yerelde farklı bir anahtar varsa önce yanına
-     * yedeklenir. @return sunucuda anahtar varsa true
+     * yedeklenir.
      */
-    static boolean adopt(Connection c, File dataFolder) throws SQLException, IOException {
+    static KeyOutcome adopt(Connection c, File dataFolder) throws SQLException, IOException {
         String remote = read(c);
-        if (remote == null) return false;
+        if (remote == null) return KeyOutcome.NO_REMOTE_KEY;
         File keyFile = new File(dataFolder, KEY_FILE_NAME);
         if (keyFile.isFile()) {
             String local = Files.readString(keyFile.toPath()).trim();
-            if (local.equals(remote)) return true;
+            if (local.equals(remote)) return KeyOutcome.UNCHANGED;
             File backup = new File(dataFolder, KEY_FILE_NAME + ".bak-" + LocalDateTime.now().format(STAMP));
             Files.copy(keyFile.toPath(), backup.toPath(), StandardCopyOption.REPLACE_EXISTING);
             log.warn("Yerel cihaz erişim anahtarı sunucudakinden farklı; {} olarak yedeklendi.", backup.getName());
@@ -66,15 +66,21 @@ public final class RemoteSecrets {
         Files.writeString(tmp.toPath(), remote);
         Files.move(tmp.toPath(), keyFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
         CryptoUtil.resetKeyCache();
-        return true;
+        return KeyOutcome.REPLACED;
     }
 
+    /** {@link #adopt} sonucu. {@code REPLACED}: yerel anahtar değişti; eski anahtarla şifrelenmiş yerel değerler (config şifresi) yeniden şifrelenmeli. */
+    enum KeyOutcome { NO_REMOTE_KEY, UNCHANGED, REPLACED }
+
     /** Açılışta (uzak mod): sunucuda anahtar varsa benimser, yoksa yerel anahtarı yayımlar. Hata açılışı durdurmaz. */
-    static void syncOnConnect(DataSource ds, File dataFolder) {
+    static KeyOutcome syncOnConnect(DataSource ds, File dataFolder) {
         try (Connection c = ds.getConnection()) {
-            if (!adopt(c, dataFolder)) publish(c, dataFolder);
+            KeyOutcome outcome = adopt(c, dataFolder);
+            if (outcome == KeyOutcome.NO_REMOTE_KEY) publish(c, dataFolder);
+            return outcome;
         } catch (Exception e) {
             log.error("Cihaz erişim anahtarı sunucuyla eşitlenemedi; PIN/şifre alanları okunamayabilir.", e);
+            return KeyOutcome.UNCHANGED;
         }
     }
 

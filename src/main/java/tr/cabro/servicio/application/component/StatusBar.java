@@ -12,6 +12,9 @@ import tr.cabro.servicio.application.system.FormManager;
 import tr.cabro.servicio.application.system.QuickAction;
 import tr.cabro.servicio.application.utils.Ikon;
 import tr.cabro.servicio.database.BackupManager;
+import tr.cabro.servicio.database.SqlDialect;
+import tr.cabro.servicio.i18n.Messages;
+import tr.cabro.servicio.settings.AppSettings;
 import tr.cabro.servicio.model.enums.ServiceStatus;
 import tr.cabro.servicio.service.ServiceManager;
 import tr.cabro.servicio.util.Format;
@@ -49,6 +52,7 @@ public class StatusBar extends JPanel {
     private final Segment ready = new Segment("Teslime hazır", "Teslime hazır servisleri listele");
     private final Segment debt = new Segment("Borçlu", "Borçlu müşterileri (cari hesaplar) aç");
 
+    private final JButton mode = systemItem(null);
     private final JButton backup = systemItem("Yedekleme ayarlarını aç");
     private final JButton version = systemItem(null);
 
@@ -57,7 +61,7 @@ public class StatusBar extends JPanel {
 
     public StatusBar() {
         setLayout(new MigLayout("insets 0 4 0 4, gap 0, filly, hidemode 3",
-                "[][][][][][][]push[][][][][]", "[center]"));
+                "[][][][][][][]push[][][][][][][]", "[center]"));
         setOpaque(false);
 
         cash.addActionListener(e -> QuickAction.CASH_REPORT.run());
@@ -76,15 +80,28 @@ public class StatusBar extends JPanel {
         UpdateIndicator update = new UpdateIndicator();
         add(update);
         add(divider(update));
+        add(mode);
+        add(divider());
         add(backup);
         add(divider());
         add(version);
 
         backup.addActionListener(e -> FormManager.showSettings("Sistem/Yedekleme"));
+        showDatabaseMode();
+        mode.addActionListener(e -> FormManager.showSettings("Sistem/" + Messages.get("settings.database.title")));
         version.setText("v" + Servicio.getInstance().getAppVersion());
         version.setToolTipText("Servicio " + Servicio.getInstance().getAppVersion()
                 + "  ·  Java " + System.getProperty("java.version") + "  —  Hakkında");
         version.addActionListener(e -> FormManager.showAbout());
+    }
+
+    /** Çalışan veritabanı modu: "Yerel" ya da "Sunucu: host". Mod yalnızca yeniden başlatmayla değiştiği için bir kez kurulur. */
+    private void showDatabaseMode() {
+        boolean remote = SqlDialect.current() == SqlDialect.POSTGRESQL;
+        String host = AppSettings.get().getDatabase().getHost();
+        mode.setText(remote ? Messages.get("statusbar.database.remote", host) : Messages.get("statusbar.database.local"));
+        mode.setToolTipText(Messages.get(remote ? "statusbar.database.remote.tip" : "statusbar.database.local.tip"));
+        mode.setIcon(new Ikon(remote ? "icons/cloud-backup.svg" : "icons/database.svg", 13, "Label.disabledForeground"));
     }
 
     private static FormWorkOrders workOrders() {

@@ -3,6 +3,7 @@ package tr.cabro.servicio;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import tr.cabro.servicio.application.ApplicationBootstrap;
+import tr.cabro.servicio.application.DatabaseStartupRecovery;
 import tr.cabro.servicio.application.MainUI;
 import tr.cabro.servicio.application.component.AppSplashScreen;
 import tr.cabro.servicio.application.listeners.InactivityMonitor;
@@ -83,7 +84,7 @@ public final class Servicio {
 
         // ── Veritabanı ────────────────────────────────────────────────────────
         splash.updateMessage("Veritabanı bağlantısı kuruluyor...");
-        DatabaseManager.initialize();
+        DatabaseStartupRecovery.initialize(splash);
         StartupTimer.mark("veritabanı");
 
         // ── Servisler ─────────────────────────────────────────────────────────

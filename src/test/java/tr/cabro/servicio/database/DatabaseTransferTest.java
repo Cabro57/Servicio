@@ -300,4 +300,32 @@ class DatabaseTransferTest {
             DatabaseManager.useRemoteDataSourceForTesting(null);
         }
     }
+
+    @Test
+    void bosluklaYazilmisTarihBenzeriMetinDegismezYalnizcaZamanDamgasiSutunlariDuzelir() throws Exception {
+        String lookalike = "2026-12-01 10:00:00";
+        try (HikariDataSource local = newSqlite("local7.db"); HikariDataSource back = newSqlite("back7.db")) {
+            seed(local);
+            try (Connection c = local.getConnection(); Statement st = c.createStatement()) {
+                // TEXT sütunları: tarih biçimine benzeyen ama tarih olmayan metinler
+                st.execute("UPDATE work_orders SET reported_fault = '" + lookalike + "' WHERE id = 1");
+                st.execute("UPDATE customers SET business_name = '" + lookalike + "' WHERE id = 2");
+                // TIMESTAMP sütunu: SQLite CURRENT_TIMESTAMP biçimi (boşluklu)
+                st.execute("UPDATE work_orders SET created_at = '2026-12-01 09:30:00' WHERE id = 1");
+            }
+            DatabaseTransfer.run(local, SqlDialect.SQLITE, pg, SqlDialect.POSTGRESQL,
+                    new DatabaseTransfer.Options(true, null), DatabaseTransfer.Progress.NONE);
+            assertThat(scalar(pg, "SELECT reported_fault FROM work_orders WHERE id = 1")).isEqualTo(lookalike);
+            assertThat(scalar(pg, "SELECT business_name FROM customers WHERE id = 2")).isEqualTo(lookalike);
+            assertThat(scalar(pg, "SELECT to_char(created_at, 'YYYY-MM-DD HH24:MI:SS') FROM work_orders WHERE id = 1"))
+                    .isEqualTo("2026-12-01 09:30:00");
+
+            DatabaseTransfer.run(pg, SqlDialect.POSTGRESQL, back, SqlDialect.SQLITE,
+                    new DatabaseTransfer.Options(true, null), DatabaseTransfer.Progress.NONE);
+            assertThat(scalar(back, "SELECT reported_fault FROM work_orders WHERE id = 1")).isEqualTo(lookalike);
+            assertThat(scalar(back, "SELECT business_name FROM customers WHERE id = 2")).isEqualTo(lookalike);
+            // zaman damgası sütunu uygulamanın 'T' ayraçlı biçimine gelir
+            assertThat(scalar(back, "SELECT created_at FROM work_orders WHERE id = 1")).isEqualTo("2026-12-01T09:30:00");
+        }
+    }
 }

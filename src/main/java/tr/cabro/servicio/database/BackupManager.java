@@ -546,6 +546,36 @@ public final class BackupManager {
         }
     }
 
+    /**
+     * Açılışta, yerel veritabanı dosyası hiç yokken (uzak moddan yerele dönüş) yedeği yerine koyar.
+     * {@link #apply} ile farkı: henüz açık bir veritabanı, servis ya da zamanlayıcı yoktur; geri yükleme
+     * öncesi yedek alınmaz (alınacak veri yok). Yedeğin anahtarı varsa mevcut yerel anahtar
+     * {@code .bak-<zaman>} adıyla saklanıp yerine yedeğinki konur.
+     *
+     * @throws IllegalStateException yerel veritabanı dosyası zaten varsa
+     */
+    public static void restoreIntoMissingDatabase(File source) throws IOException {
+        RestorePlan plan = prepare(source);
+        try {
+            Path db = DatabaseManager.databaseFile().toPath();
+            if (Files.exists(db)) throw new IllegalStateException("Yerel veritabanı zaten var: " + db);
+            Files.createDirectories(db.getParent());
+            if (plan.hasKey()) {
+                Path keyFile = new File(Servicio.getInstance().getDataFolder(), KEY_FILE_NAME).toPath();
+                if (Files.exists(keyFile)) {
+                    Files.move(keyFile, Path.of(keyFile + ".bak-"
+                            + LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))));
+                }
+                Files.write(keyFile, plan.key());
+                CryptoUtil.resetKeyCache();
+            }
+            move(plan.preparedDb().toPath(), db);
+            log.warn("Yerel veritabanı yedekten kuruldu: {}", source.getName());
+        } finally {
+            discard(plan);
+        }
+    }
+
     /** Uzak modda doğrudan geri yükleme yok: önce yerel moda geçilir, geri yüklenir, sonra yeniden aktarılır. */
     private static void requireLocalDatabase() {
         if (SqlDialect.current() != SqlDialect.SQLITE) {

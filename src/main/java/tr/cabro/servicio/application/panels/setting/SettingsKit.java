@@ -81,7 +81,7 @@ final class SettingsKit {
     }
 
     /** Başlığı ve altında açıklaması olan onay kutusu; açıklama kutunun metniyle hizalanır. */
-    static JPanel check(JCheckBox box, String description) {
+    static JPanel check(AbstractButton box, String description) {
         JPanel p = new JPanel(new MigLayout("wrap, insets 0, gap 0, fillx", "[grow, fill]", "[]2[]"));
         p.setOpaque(false);
         p.add(box);

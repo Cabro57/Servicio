@@ -41,6 +41,11 @@ import java.util.regex.Pattern;
 @Slf4j
 public class DatabaseManager {
 
+    /** Sunucuya ulaşılamadığında gösterilen ortak ileti. */
+    static final String UNREACHABLE_MESSAGE = "Veritabanı sunucusuna bağlanılamadı. Adres, port, kullanıcı ve şifreyi ve "
+            + "sunucunun açık olduğunu denetleyin.";
+
+
     private static HikariDataSource dataSource;
     private static final String DB_FILE_NAME = "database.db";
     private static Jdbi jdbi;
@@ -126,14 +131,15 @@ public class DatabaseManager {
         } catch (RemoteDatabaseException e) {
             // Kullanıcıya anlatılabilir uzak veritabanı hatası: açılış akışı ayrı yakalar (yığın izi yok)
             closeQuietly();
+            dialect = SqlDialect.SQLITE; // başarısız açılıştan sonra yerel moda dönülebilsin (bkz. Servicio açılış akışı)
             log.error("Uzak veritabanı kullanılamıyor: {}", e.getMessage());
             throw e;
         } catch (Exception e) {
             if (dialect == SqlDialect.POSTGRESQL && isConnectionFailure(e)) {
                 closeQuietly();
+                dialect = SqlDialect.SQLITE;
                 RemoteDatabaseUnavailableException unavailable = new RemoteDatabaseUnavailableException(
-                        "Veritabanı sunucusuna bağlanılamadı. Adres, port, kullanıcı ve şifreyi ve sunucunun "
-                                + "açık olduğunu denetleyin.", e);
+                        UNREACHABLE_MESSAGE, e);
                 log.error("Uzak veritabanına bağlanılamadı", e);
                 throw unavailable;
             }
@@ -154,8 +160,7 @@ public class DatabaseManager {
             ds = new HikariDataSource(RemoteDatabase.hikariConfig(dbConfig));
         } catch (RuntimeException e) {
             throw new RemoteDatabaseUnavailableException(
-                    "Veritabanı sunucusuna bağlanılamadı. Adres, port, kullanıcı ve şifreyi ve sunucunun "
-                            + "açık olduğunu denetleyin.", e);
+                    UNREACHABLE_MESSAGE, e);
         }
         try (Connection c = ds.getConnection()) {
             checkRemoteIsServicio(c);
@@ -174,12 +179,7 @@ public class DatabaseManager {
      * ait görünmüyorsa reddedilir; Flyway başka bir uygulamanın tabloları üstüne şema kurmaz.
      */
     static void checkRemoteIsServicio(Connection c) throws SQLException {
-        java.util.Set<String> tables = new java.util.HashSet<>();
-        try (Statement st = c.createStatement();
-             ResultSet rs = st.executeQuery("SELECT table_name FROM information_schema.tables "
-                     + "WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'")) {
-            while (rs.next()) tables.add(rs.getString(1));
-        }
+        java.util.Set<String> tables = tableNames(c);
         if (tables.isEmpty()) return;
         boolean servicio = tables.contains("flyway_schema_history")
                 && tables.contains("work_orders") && tables.contains("app_settings");
@@ -187,6 +187,17 @@ public class DatabaseManager {
             throw new RemoteDatabaseRejectedException(RemoteDatabaseRejectedException.Reason.NOT_SERVICIO,
                     "Bu veritabanı boş değil ve Servicio'ya ait değil.");
         }
+    }
+
+    /** Geçerli şemadaki tablo adları (PostgreSQL). */
+    static java.util.Set<String> tableNames(Connection c) throws SQLException {
+        java.util.Set<String> tables = new java.util.HashSet<>();
+        try (Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery("SELECT table_name FROM information_schema.tables "
+                     + "WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'")) {
+            while (rs.next()) tables.add(rs.getString(1));
+        }
+        return tables;
     }
 
     /** Sunucudaki şema bu uygulamadan yeniyse bağlanmayı reddeder (eski istemci veriyi bozmasın). */
@@ -233,8 +244,14 @@ public class DatabaseManager {
 
     /** Uzak modda cihaz erişim anahtarını sunucuyla eşitler (bkz. {@link RemoteSecrets}). */
     private static void syncRemoteKey() {
-        if (dialect == SqlDialect.POSTGRESQL) {
-            RemoteSecrets.syncOnConnect(dataSource, Servicio.getInstance().getDataFolder());
+        if (dialect != SqlDialect.POSTGRESQL) return;
+        AppConfig.Database cfg = AppSettings.get().getDatabase();
+        String plainPassword = cfg.password(); // eski anahtarla çözülür; anahtar değişirse yeniden şifrelenir
+        if (RemoteSecrets.syncOnConnect(dataSource, Servicio.getInstance().getDataFolder())
+                == RemoteSecrets.KeyOutcome.REPLACED) {
+            cfg.setPassword(plainPassword);
+            AppSettings.save();
+            log.info("Yerel anahtar sunucudakiyle değiştirildi; sunucu şifresi yeni anahtarla yeniden şifrelendi.");
         }
     }
 

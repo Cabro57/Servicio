@@ -1,5 +1,6 @@
 package tr.cabro.servicio.application.panels.setting;
 
+import tr.cabro.servicio.i18n.Messages;
 import tr.cabro.servicio.application.component.Inputs;
 
 import com.formdev.flatlaf.FlatClientProperties;
@@ -131,6 +132,9 @@ public class SettingsModal extends JPanel {
         page("Sistem", "IMEI Sorgusu", "IMEI'den marka ve model bulma; çevrimiçi sorgu için API anahtarı.", "barcode.svg",
                 "imei tac model marka sorgu api anahtar imeidb çevrimiçi otomatik doldur",
                 SettingsImeiPanel::new);
+        page("Sistem", Messages.get("settings.database.title"), Messages.get("settings.database.description"), "database.svg",
+                Messages.get("settings.database.keywords"),
+                SettingsConnectionPanel::new);
         page("Sistem", "Yedekleme", "Veritabanı yedekleri, otomatik yedekleme ve geri yükleme.", "database-backup.svg",
                 "yedek yedekleme geri yükle klasör veritabanı",
                 SettingsDatabasePanel::new);
