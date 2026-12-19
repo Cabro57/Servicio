@@ -283,7 +283,8 @@ public class PdfDocumentBuilder implements DocumentWriter {
     }
 
     private File resolveLogoFile(String logoPath) {
-        return new File(new File(Servicio.getInstance().getDataFolder(), "logos"), logoPath);
+        // Uzak modda logo başka bir bilgisayardan yüklenmiş olabilir; yerelde yoksa sunucudan indirilir
+        return tr.cabro.servicio.util.ProfileImageStore.resolveSynced(tr.cabro.servicio.util.ProfileImageStore.LOGOS_DIR, logoPath);
     }
 
     // -------------------------------------------------------------------------

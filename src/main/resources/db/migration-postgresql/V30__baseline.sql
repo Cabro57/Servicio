@@ -533,6 +533,16 @@ CREATE TABLE app_secrets (
     updated_at TIMESTAMP DEFAULT (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
 );
 
+-- Yalnızca PostgreSQL'de: veri klasöründeki görseller (işletme logosu: logos, profil fotoğrafı: profiles).
+-- Veritabanında yalnızca dosya adı tutulur; uzak modda diğer bilgisayarlarda da görünsün diye içerik burada saklanır.
+CREATE TABLE app_files (
+    dir        TEXT NOT NULL,
+    name       TEXT NOT NULL,
+    content    BYTEA NOT NULL,
+    updated_at TIMESTAMP DEFAULT (CURRENT_TIMESTAMP AT TIME ZONE 'UTC'),
+    PRIMARY KEY (dir, name)
+);
+
 -- ── İndeksler ──────────────────────────────────────────────────────────────────────────
 
 CREATE INDEX idx_customers_phone ON customers(phone_number_1);

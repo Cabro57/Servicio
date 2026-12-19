@@ -79,6 +79,7 @@ public class DatabaseManager {
                 Integer bundled = bundledSchemaVersion();
                 if (bundled != null && bundled.equals(appliedSchemaVersion())) {
                     latestSchemaVersion = String.valueOf(bundled);
+                    syncRemoteKey();
                     log.info("Veritabanı şeması güncel (v{}), migration denetimi atlandı.", bundled);
                     return;
                 }
@@ -107,13 +108,11 @@ public class DatabaseManager {
 
             // Yalnızca gerçekten bekleyen migration varsa; her açılışta alınıp bir öncekini ezmesin.
             // Uzak modda yedek kopya aşama 5'te (DatabaseTransfer) gelecek; SQLite dosyası kopyalanamaz.
-            if (!isFirstRun && info.pending().length > 0) {
-                if (dialect == SqlDialect.SQLITE) {
-                    log.info("Migration öncesi güvenlik yedeği alınıyor...");
-                    BackupManager.createQuietly(BackupManager.Kind.PRE_MIGRATE);
-                } else {
-                    log.warn("Uzak veritabanında bekleyen migration var; yedek kopya henüz desteklenmiyor.");
-                }
+            // Uzak modda yalnızca sunucuda zaten bir Servicio şeması varsa (boş sunucuda yedeklenecek veri yok).
+            if (!isFirstRun && info.pending().length > 0
+                    && (dialect == SqlDialect.SQLITE || appliedSchemaVersion() != null)) {
+                log.info("Migration öncesi güvenlik yedeği alınıyor...");
+                BackupManager.createQuietly(BackupManager.Kind.PRE_MIGRATE);
             }
 
             MigrateResult result = flyway.migrate();
@@ -122,6 +121,7 @@ public class DatabaseManager {
                 log.info("Migration tamamlandı. Versiyon: {} -> {}",
                         result.initialSchemaVersion, result.targetSchemaVersion);
             }
+            syncRemoteKey();
 
         } catch (RemoteDatabaseException e) {
             // Kullanıcıya anlatılabilir uzak veritabanı hatası: açılış akışı ayrı yakalar (yığın izi yok)
@@ -231,7 +231,14 @@ public class DatabaseManager {
         return jdbi;
     }
 
-    private static HikariConfig sqliteConfig(File dbFile) {
+    /** Uzak modda cihaz erişim anahtarını sunucuyla eşitler (bkz. {@link RemoteSecrets}). */
+    private static void syncRemoteKey() {
+        if (dialect == SqlDialect.POSTGRESQL) {
+            RemoteSecrets.syncOnConnect(dataSource, Servicio.getInstance().getDataFolder());
+        }
+    }
+
+    static HikariConfig sqliteConfig(File dbFile) {
         // Native kütüphane her açılışta geçici klasöre çıkarılmasın (ilk bağlantıdan önce olmalı)
         SqliteNativeLibrary.prepare(Servicio.getInstance().getDataFolder());
 
@@ -251,6 +258,12 @@ public class DatabaseManager {
         return config;
     }
 
+    /** Uzak (PostgreSQL) modda açık havuz; yerel modda ya da kapalıyken {@code null}. */
+    static javax.sql.DataSource activeRemoteDataSource() {
+        HikariDataSource ds = dataSource;
+        return dialect == SqlDialect.POSTGRESQL && ds != null && !ds.isClosed() ? ds : null;
+    }
+
     /** Açık veritabanının SQL lehçesi (bkz. {@link SqlDialect#current()}). */
     static SqlDialect dialect() {
         return dialect;
@@ -259,6 +272,12 @@ public class DatabaseManager {
     /** Yalnızca testler için: aynı süreçte iki lehçeyi sırayla denemek. Üretim kodu çağırmaz. */
     static void useDialectForTesting(SqlDialect d) {
         dialect = d;
+    }
+
+    /** Yalnızca testler için: uzak mod havuzunu verilen havuza bağlar (RemoteFiles/RemoteSecrets bunu kullanır). */
+    static void useRemoteDataSourceForTesting(HikariDataSource ds) {
+        dataSource = ds;
+        dialect = ds == null ? SqlDialect.SQLITE : SqlDialect.POSTGRESQL;
     }
 
     /** Yalnızca testler için: servis katmanını (DatabaseManager.inTransaction) verilen Jdbi'ya bağlar. */

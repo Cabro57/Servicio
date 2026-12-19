@@ -44,7 +44,7 @@ class PostgresSchemaTest {
         try (Connection c = db.connect()) {
             assertThat(one(c, "SELECT MAX(CAST(version AS INTEGER)) FROM flyway_schema_history WHERE success")).isEqualTo("30");
             assertThat(one(c, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' "
-                    + "AND table_type = 'BASE TABLE' AND table_name <> 'flyway_schema_history'")).isEqualTo("32"); // 31 SQLite + app_secrets
+                    + "AND table_type = 'BASE TABLE' AND table_name <> 'flyway_schema_history'")).isEqualTo("33"); // 31 SQLite + app_secrets
             assertThat(one(c, "SELECT COUNT(*) FROM information_schema.views WHERE table_schema = 'public'")).isEqualTo("4");
         }
     }

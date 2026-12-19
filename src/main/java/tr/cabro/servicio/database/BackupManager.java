@@ -131,10 +131,6 @@ public final class BackupManager {
      * veri klasöründeki varsayılan {@code backups} klasörüne alınır ve {@link #getLastProblem()} set edilir.
      */
     public static File create(Kind kind) throws IOException {
-        // VACUUM INTO yalnızca SQLite'ta var; uzak modda yedek kopya (sunucudan yerel SQLite'a aktarım) aşama 5'te gelecek
-        if (SqlDialect.current() != SqlDialect.SQLITE) {
-            throw new IOException("Uzak veritabanı modunda yedek kopya henüz desteklenmiyor.");
-        }
         synchronized (LOCK) {
             File dir = AppSettings.getBackupDir();
             String problem = null;
@@ -149,12 +145,17 @@ public final class BackupManager {
             }
 
             File tmpDb = new File(DatabaseManager.databaseFile().getParentFile(), "backup-tmp.db");
-            Files.deleteIfExists(tmpDb.toPath());
+            tmpDb.getParentFile().mkdirs();
+            deleteTemp(tmpDb);
             try {
-                try (Connection conn = DatabaseManager.getConnection(); Statement st = conn.createStatement()) {
-                    // VACUUM INTO parametre almaz; yoldaki tek tırnak SQL içinde ikilenerek kaçırılır.
-                    String target = tmpDb.getAbsolutePath().replace("\\", "/").replace("'", "''");
-                    st.execute("VACUUM INTO '" + target + "'");
+                if (SqlDialect.current() == SqlDialect.SQLITE) {
+                    try (Connection conn = DatabaseManager.getConnection(); Statement st = conn.createStatement()) {
+                        // VACUUM INTO parametre almaz; yoldaki tek tırnak SQL içinde ikilenerek kaçırılır.
+                        String target = tmpDb.getAbsolutePath().replace("\\", "/").replace("'", "''");
+                        st.execute("VACUUM INTO '" + target + "'");
+                    }
+                } else {
+                    copyRemoteToSqlite(tmpDb);
                 }
                 DbInfo info = inspect(tmpDb);
                 if (!info.integrityOk) {
@@ -175,9 +176,42 @@ public final class BackupManager {
             } catch (SQLException e) {
                 throw new IOException("Veritabanı kopyalanamadı: " + e.getMessage(), e);
             } finally {
-                Files.deleteIfExists(tmpDb.toPath());
+                deleteTemp(tmpDb);
             }
         }
+    }
+
+    /**
+     * Uzak modda yedek: sunucudaki veri, aynı şema sürümüne getirilen geçici bir SQLite dosyasına aktarılır
+     * (spec §5.2). Sonuç yerel moddaki yedekle aynı biçimdedir ve yerel moda geri yüklenebilir.
+     */
+    private static void copyRemoteToSqlite(File tmpDb) throws IOException {
+        javax.sql.DataSource remote = DatabaseManager.activeRemoteDataSource();
+        if (remote == null) throw new IOException("Uzak veritabanı bağlantısı açık değil.");
+        Integer applied = DatabaseManager.appliedSchemaVersion(remote);
+        if (applied == null) throw new IOException("Uzak veritabanında şema sürümü okunamadı.");
+        try (com.zaxxer.hikari.HikariDataSource local = new com.zaxxer.hikari.HikariDataSource(DatabaseManager.sqliteConfig(tmpDb))) {
+            copyRemoteToSqlite(remote, applied, local);
+        } catch (RuntimeException e) {
+            throw new IOException("Uzak veritabanı yedek kopyaya aktarılamadı: " + e.getMessage(), e);
+        }
+    }
+
+    /** Boş bir SQLite'ı sunucunun şema sürümüne getirir ve sunucudaki veriyi ona aktarır (testler de çağırır). */
+    static void copyRemoteToSqlite(javax.sql.DataSource remote, int schemaVersion, javax.sql.DataSource local) {
+        // Geçici dosya, sunucunun şimdiki sürümüne getirilir (bekleyen migration varsa onlardan ÖNCE yedeklenir)
+        org.flywaydb.core.Flyway.configure().dataSource(local)
+                .locations("classpath:" + SqlDialect.SQLITE.migrationDir())
+                .target(MigrationVersion.fromVersion(String.valueOf(schemaVersion)))
+                .load().migrate();
+        DatabaseTransfer.run(remote, SqlDialect.POSTGRESQL, local, SqlDialect.SQLITE,
+                new DatabaseTransfer.Options(true, null), DatabaseTransfer.Progress.NONE);
+    }
+
+    private static void deleteTemp(File db) throws IOException {
+        Files.deleteIfExists(db.toPath());
+        Files.deleteIfExists(new File(db.getPath() + "-wal").toPath());
+        Files.deleteIfExists(new File(db.getPath() + "-shm").toPath());
     }
 
     /** Arka plan yedekleri için: hata fırlatmaz, loglar ve {@link #getLastProblem()} üzerinden bildirir. */

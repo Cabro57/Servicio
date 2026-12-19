@@ -4,6 +4,8 @@ import lombok.extern.slf4j.Slf4j;
 import com.formdev.flatlaf.util.SystemFileChooser;
 import tr.cabro.servicio.Servicio;
 import tr.cabro.servicio.application.utils.ScaledImageIcon;
+import tr.cabro.servicio.database.RemoteFiles;
+import tr.cabro.servicio.service.DbExecutor;
 
 import javax.imageio.ImageIO;
 import javax.swing.*;
@@ -90,9 +92,21 @@ public final class ProfileImageStore {
             throw new IOException("Klasör oluşturulamadı: " + dir.getAbsolutePath());
         }
 
-        Files.copy(source.toPath(), new File(dir, source.getName()).toPath(),
-                StandardCopyOption.REPLACE_EXISTING);
+        File stored = new File(dir, source.getName());
+        Files.copy(source.toPath(), stored.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        // Uzak modda diğer bilgisayarlar da görsün: sunucuya arka planda yüklenir (başarısızsa sonraki açılışta yeniden denenir)
+        DbExecutor.run(() -> RemoteFiles.uploadQuietly(subDir, source.getName(), stored));
         return source.getName();
+    }
+
+    /**
+     * Görsel dosyasını döndürür; uzak modda önce sunucuyla eşitler (yerelde yoksa indirir). Ağ erişimi yapabilir,
+     * bu yüzden arka plan thread'inde (PDF üretimi gibi) çağrılmalıdır.
+     */
+    public static File resolveSynced(String subDir, String fileName) {
+        File file = resolve(subDir, fileName);
+        RemoteFiles.ensureLocal(subDir, fileName, file);
+        return file;
     }
 
     /**
@@ -114,6 +128,13 @@ public final class ProfileImageStore {
     public static CompletableFuture<BufferedImage> load(String subDir, String fileName) {
         if (fileName == null || fileName.isBlank()) return CompletableFuture.completedFuture(null);
         File file = resolve(subDir, fileName);
+        // Uzak mod: sunucudaki sürüm yerelden yeni ya da yerelde yoksa önce indirilir (arka planda, 30 sn'de bir denetlenir)
+        if (RemoteFiles.checkDue(subDir, fileName)) {
+            return CompletableFuture.supplyAsync(() -> {
+                RemoteFiles.ensureLocal(subDir, fileName, file);
+                return file.isFile() ? read(file) : null;
+            }, LOADER);
+        }
         if (!file.isFile()) return CompletableFuture.completedFuture(null);
         Cached hit = CACHE.get(file.getAbsolutePath());
         if (hit != null && hit.modified() == file.lastModified() && hit.length() == file.length()) {

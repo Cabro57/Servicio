@@ -1,6 +1,7 @@
 package tr.cabro.servicio.util;
 
 import tr.cabro.servicio.Servicio;
+import tr.cabro.servicio.database.RemoteSecrets;
 
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
@@ -90,7 +91,9 @@ public final class CryptoUtil {
         keyGen.init(256);
         SecretKey newKey = keyGen.generateKey();
 
-        String encoded = Base64.getEncoder().encodeToString(newKey.getEncoded());
+        // Uzak modda anahtar bilgisayarlar arasında paylaşılır: başka bir bilgisayar daha önce yayımladıysa onunki kullanılır.
+        String encoded = RemoteSecrets.shareNewKey(Base64.getEncoder().encodeToString(newKey.getEncoded()));
+        newKey = new SecretKeySpec(Base64.getDecoder().decode(encoded), ALGORITHM);
         Files.writeString(keyFile.toPath(), encoded);
         try {
             // Mümkünse anahtar dosyasını sadece uygulama kullanıcısı okuyabilsin (Linux/macOS)
