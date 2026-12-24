@@ -150,16 +150,27 @@ atölyeleri, bayiler ve bağımsız teknisyenlerdir.
 
 ## 🖼️ Ekran Görüntüleri
 
-> 🚧 **Yakında eklenecek.** Bu bölüme uygulamanın gösterge paneli, servis kaydı formu, cihaz
-> detay ekranı ve Ayarlar ekranlarından görseller eklenecektir.
+> Görüntülerdeki işletme, kişi ve kayıtlar kurgusaldır.
 
-<!--
-  TODO: Ekran görüntüleri buraya eklenecek. Önerilen format:
+| Ana Sayfa | Servis Kayıtları |
+|---|---|
+| ![Ana Sayfa](docs/assets/ana-sayfa.png) | ![Servis Kayıtları](docs/assets/servis-listesi.png) |
 
-  | Gösterge Paneli | Servis Kaydı |
-  |---|---|
-  | ![dashboard](docs/assets/dashboard.png) | ![work-order](docs/assets/work-order.png) |
--->
+| Servis Detayı | Müşteri Detayı |
+|---|---|
+| ![Servis Detayı](docs/assets/servis-detay.png) | ![Müşteri Detayı](docs/assets/musteri-detay.png) |
+
+| Hızlı Satış (POS) | Raporlar |
+|---|---|
+| ![Hızlı Satış (POS)](docs/assets/hizli-satis.png) | ![Raporlar](docs/assets/raporlar.png) |
+
+| Parçalar | Müşteriler |
+|---|---|
+| ![Parçalar](docs/assets/parcalar.png) | ![Müşteriler](docs/assets/musteriler.png) |
+
+| Ayarlar | Kilit Ekranı |
+|---|---|
+| ![Ayarlar](docs/assets/ayarlar.png) | ![Kilit Ekranı](docs/assets/kilit-ekrani.png) |
 
 ---
 
