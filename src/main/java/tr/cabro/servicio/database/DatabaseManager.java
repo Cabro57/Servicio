@@ -33,6 +33,7 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Enumeration;
+import java.util.function.BooleanSupplier;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.regex.Matcher;
@@ -53,6 +54,8 @@ public class DatabaseManager {
     private static volatile String latestSchemaVersion;
     /** Açık olan veritabanının lehçesi; mod değişikliği yeniden başlatma gerektirdiği için süreç boyunca sabit. */
     private static volatile SqlDialect dialect = SqlDialect.SQLITE;
+    /** Lisans yazmaya izin veriyor mu (bkz. {@link WriteGuard}). */
+    private static volatile BooleanSupplier writable = () -> true;
 
     // --- BAŞLATMA VE AYARLAR (Config + Initializer Birleşimi) ---
 
@@ -76,7 +79,7 @@ public class DatabaseManager {
             // Jdbi bir kez kurulur ve bağlantıyı her seferinde o anki havuzdan ister. Geri yüklemede havuz
             // yenilense de servislerin ve ekranların elindeki repository'ler kapanmış havuza bağlı kalmaz.
             if (jdbi == null) {
-                jdbi = configureJdbi(Jdbi.create(() -> getConnection()), dialect);
+                jdbi = configureJdbi(Jdbi.create(DatabaseManager::guardedConnection), dialect);
             }
 
             // 3. Şema zaten güncelse Flyway'i hiç yükleme (bkz. bundledSchemaVersion)
@@ -381,6 +384,16 @@ public class DatabaseManager {
         if (restoring) throw new SQLException("Yedek geri yükleniyor; veritabanı geçici olarak kapalı.");
         if (dataSource == null || dataSource.isClosed()) initialize();
         return dataSource.getConnection();
+    }
+
+    /** Servislerin ve ekranların bütün kayıtları bu denetimden geçer. */
+    public static void setWritable(BooleanSupplier supplier) {
+        writable = supplier;
+    }
+
+    static Connection guardedConnection() throws SQLException {
+        Connection connection = getConnection();
+        return writable.getAsBoolean() ? connection : WriteGuard.readOnly(connection);
     }
 
     /** Bağlantı havuzu durumu: {aktif, boşta, toplam}; havuz yoksa sıfırlar (Kaynak Kullanımı sayfası). */

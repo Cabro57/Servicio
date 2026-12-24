@@ -1,5 +1,6 @@
 package tr.cabro.servicio.application.forms.base;
 
+import tr.cabro.servicio.application.utils.LicenseGate;
 import tr.cabro.servicio.application.utils.Popups;
 
 import com.formdev.flatlaf.FlatClientProperties;
@@ -205,7 +206,7 @@ public abstract class AbstractTableForm extends Form {
 
     /** Sayfanın tek vurgu dolgulu düğmesi: "Yeni …" + (varsa) Alt+harf kısayolu. */
     private JButton createPrimaryButton() {
-        return DetailKit.primaryButton(getNewButtonText(), getNewButtonIconPath(), this::onNew, getNewQuickAction());
+        return DetailKit.primaryButton(getNewButtonText(), getNewButtonIconPath(), this::openNew, getNewQuickAction());
     }
 
     /** Başlıkta birincil düğmenin soluna konan ikincil işlemler (ör. "Kasa Raporu"). */
@@ -286,7 +287,7 @@ public abstract class AbstractTableForm extends Form {
             statePanel.showNoResults(searchField.getText().trim(), this::clearFilters);
         } else {
             statePanel.showEmpty(getEmptyStateTitle(), getEmptyStateDescription(),
-                    getNewButtonText(), this::onNew);
+                    getNewButtonText(), this::openNew);
         }
         showCard(CARD_STATE);
     }
@@ -557,7 +558,11 @@ public abstract class AbstractTableForm extends Form {
      * bu yüzden çağrı bir sonraki EDT döngüsüne ertelenir.
      */
     public final void startNew() {
-        SwingUtilities.invokeLater(this::onNew);
+        SwingUtilities.invokeLater(this::openNew);
+    }
+
+    private void openNew() {
+        LicenseGate.run(this, this::onNew);
     }
 
     /** Arama kutusuna odaklanır ve içeriğini seçer (ör. "Tahsilat Al" kısayolu müşteri aramaya iner). */

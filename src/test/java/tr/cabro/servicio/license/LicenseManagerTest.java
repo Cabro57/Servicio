@@ -49,6 +49,7 @@ class LicenseManagerTest {
     private Instant now;
     private String code = "";
     private boolean machineReadable = true;
+    private boolean existing;
 
     @BeforeEach
     void start() throws IOException {
@@ -86,7 +87,7 @@ class LicenseManagerTest {
         server.stop(0);
         LicenseManager restarted = manager();
         assertEquals(State.ACTIVE, restarted.status().state());
-        assertCode(Code.UNREACHABLE, () -> restarted.refresh(false));
+        assertCode(Code.UNREACHABLE, () -> restarted.refresh());
         assertEquals(State.ACTIVE, restarted.status().state());
     }
 
@@ -111,7 +112,7 @@ class LicenseManagerTest {
         manager().importFile(file(doc().signed()));
         machineReadable = false; // kimlik okunamıyorsa eldeki lisans düşmez
         assertEquals(State.ACTIVE, manager().status().state());
-        LicenseManager other = new LicenseManager(folder, client(), verifier(), () -> "b".repeat(64), store(), "PC", clock());
+        LicenseManager other = new LicenseManager(folder, client(), verifier(), () -> "b".repeat(64), store(), "PC", clock(), false);
         assertEquals(State.PENDING, other.status().state());
     }
 
@@ -163,7 +164,7 @@ class LicenseManagerTest {
         LicenseManager manager = manager();
         manager.activate("SRV-1");
         day(LocalDate.of(2027, 3, 1));
-        assertCode(Code.UNREACHABLE, () -> manager.refresh(false)); // görülen gün kaydedilir
+        assertCode(Code.UNREACHABLE, () -> manager.refresh()); // görülen gün kaydedilir
         day(DAY);
         assertEquals(State.READ_ONLY, manager.status().state());
         assertEquals(State.READ_ONLY, manager().status().state());
@@ -175,11 +176,11 @@ class LicenseManagerTest {
     void newDocumentRepairsClockOnceSetTooFarAhead() throws Exception {
         LicenseManager manager = manager();
         day(LocalDate.of(2037, 1, 1));
-        assertCode(Code.UNREACHABLE, () -> manager.refresh(false));
+        assertCode(Code.UNREACHABLE, () -> manager.refresh());
         assertEquals(State.READ_ONLY, manager.status().state());
         day(DAY);
         reply("/v1/trial", 200, doc().type("TRIAL").signed());
-        assertEquals(State.TRIAL, manager.refresh(false).state());
+        assertEquals(State.TRIAL, manager.refresh().state());
         assertEquals(State.TRIAL, manager().status().state());
     }
 
@@ -188,7 +189,7 @@ class LicenseManagerTest {
     @Test
     void firstRunWorksWithoutServerForLimitedDays() throws Exception {
         LicenseManager manager = manager();
-        assertCode(Code.UNREACHABLE, () -> manager.refresh(false));
+        assertCode(Code.UNREACHABLE, () -> manager.refresh());
         assertState(manager, "2027-01-24", State.PENDING, Reason.NONE, 0);
         day(LocalDate.of(2027, 1, 25));
         LicenseManager restarted = manager();
@@ -198,11 +199,12 @@ class LicenseManagerTest {
 
     @Test
     void trialIsRequestedOnceAndCarriesExistingInstallFlag() throws Exception {
+        existing = true;
         reply("/v1/trial", 200, doc().type("TRIAL").signed());
         LicenseManager manager = manager();
-        assertEquals(State.TRIAL, manager.refresh(true).state());
+        assertEquals(State.TRIAL, manager.refresh().state());
         assertTrue(requests.getFirst().contains("\"existingInstall\":true"));
-        manager.refresh(true);
+        manager.refresh();
         assertEquals(1, requests.size());
     }
 
@@ -210,10 +212,10 @@ class LicenseManagerTest {
     void sharedCodeActivatesOtherComputersAndReplacesTrial() throws Exception {
         reply("/v1/trial", 200, doc().type("TRIAL").signed());
         LicenseManager manager = manager();
-        manager.refresh(false);
+        manager.refresh();
         code = "SRV-1"; // başka bilgisayar kodu ortak veritabanına yazdı
         reply("/v1/activate", 409, "{\"error\":\"SEATS_FULL\",\"machines\":[{\"activationId\":\"id-1\",\"name\":null,\"lastSeenAt\":\"2027-01-09T08:00:00Z\"}]}");
-        LicenseException full = assertThrows(LicenseException.class, () -> manager.refresh(false));
+        LicenseException full = assertThrows(LicenseException.class, () -> manager.refresh());
         assertEquals(Code.SEATS_FULL, full.code);
         assertEquals("id-1", full.machines.getFirst().activationId());
         assertEquals(State.TRIAL, manager.status().state());
@@ -221,7 +223,7 @@ class LicenseManagerTest {
         reply("/v1/deactivate", 204, "");
         manager.removeMachine(code, "id-1");
         reply("/v1/activate", 200, activated(doc().issued(now.plusSeconds(5))));
-        assertEquals(State.ACTIVE, manager.refresh(false).state());
+        assertEquals(State.ACTIVE, manager.refresh().state());
     }
 
     @Test
@@ -229,7 +231,7 @@ class LicenseManagerTest {
         code = "SRV-ESKI";
         reply("/v1/activate", 403, "{\"error\":\"REVOKED\",\"machines\":[]}");
         reply("/v1/trial", 200, doc().type("TRIAL").signed());
-        assertEquals(State.TRIAL, manager().refresh(false).state());
+        assertEquals(State.TRIAL, manager().refresh().state());
     }
 
     @Test
@@ -241,15 +243,15 @@ class LicenseManagerTest {
         for (Reply bad : List.of(new Reply(403, "{\"error\":\"REVOKED\"}"), new Reply(403, "{\"error\":\"NOT_ACTIVATED\"}"),
                 new Reply(500, "{}"), new Reply(429, ""), new Reply(200, "{}"), new Reply(200, "<html>"), new Reply(302, ""))) {
             replies.put("/v1/refresh", bad);
-            assertThrows(LicenseException.class, () -> manager.refresh(false), bad.toString());
+            assertThrows(LicenseException.class, () -> manager.refresh(), bad.toString());
             assertEquals(State.ACTIVE, manager.status().state(), bad.toString());
         }
         reply("/v1/refresh", 200, doc().status("RELEASED").issued(now.plusSeconds(9)).signed());
-        assertEquals(Reason.RELEASED, manager.refresh(false).reason());
+        assertEquals(Reason.RELEASED, manager.refresh().reason());
         // Bilerek çıkarılan bilgisayar kayıtlı kodla kendiliğinden geri dönmez
         code = "SRV-1";
         int activations = count("/v1/activate");
-        manager.refresh(false);
+        manager.refresh();
         assertEquals(activations, count("/v1/activate"));
     }
 
@@ -260,7 +262,7 @@ class LicenseManagerTest {
         manager.activate("SRV-1");
         reply("/v1/refresh", 403, "{\"error\":\"NOT_ACTIVATED\",\"machines\":[]}");
         reply("/v1/activate", 200, activated(doc().issued(now.plusSeconds(5))));
-        assertEquals(State.ACTIVE, manager.refresh(false).state());
+        assertEquals(State.ACTIVE, manager.refresh().state());
         assertEquals(2, count("/v1/activate"));
     }
 
@@ -271,7 +273,7 @@ class LicenseManagerTest {
         manager.activate("SRV-1");
         manager.importFile(file(doc().issued(now.plusSeconds(5)).signed()));
         reply("/v1/refresh", 200, doc().issued(now.plusSeconds(9)).signed());
-        manager.refresh(false);
+        manager.refresh();
         assertTrue(requests.getLast().startsWith("/v1/refresh") && requests.getLast().contains("anahtar-1"));
     }
 
@@ -288,7 +290,7 @@ class LicenseManagerTest {
             exchange.close();
         });
         LicenseManager manager = manager();
-        Thread refresh = new Thread(() -> assertThrows(LicenseException.class, () -> manager.refresh(false)));
+        Thread refresh = new Thread(() -> assertThrows(LicenseException.class, () -> manager.refresh()));
         refresh.start();
         entered.await();
         try {
@@ -321,7 +323,7 @@ class LicenseManagerTest {
         return new LicenseManager(folder, client(), verifier(), () -> {
             if (!machineReadable) throw new IOException("okunamadı");
             return MACHINE;
-        }, store(), "Tezgâh", clock());
+        }, store(), "Tezgâh", clock(), existing);
     }
 
     private LicenseClient client() {

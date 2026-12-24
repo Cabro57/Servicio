@@ -74,7 +74,7 @@ internet bağlantısına bağımlı olmadan sunar.
 
 **Servicio**, Java/Swing ile geliştirilmiş, tek kullanıcılı ve yerel çalışan bir masaüstü
 uygulamasıdır. Verisini bilgisayarınızdaki bir **SQLite** veritabanında tutar; internet
-bağlantısı yalnızca güncelleme kontrolü, WhatsApp Web entegrasyonu ve (varsa) TCMB döviz kuru
+bağlantısı yalnızca lisans doğrulama, güncelleme kontrolü, WhatsApp Web entegrasyonu ve (varsa) TCMB döviz kuru
 çekimi gibi isteğe bağlı özellikler için kullanılır — uygulamanın temel işlevleri çevrimdışı da
 çalışır.
 
@@ -353,6 +353,11 @@ açın.
 Servicio tescilli bir yazılımdır; tüm hakları saklıdır. Kaynak kodun bu depoda herkese açık
 görünmesi kullanma, kopyalama, değiştirme ya da dağıtma hakkı vermez. Ayrıntılar için
 [LICENSE](LICENSE) dosyasına bakın.
+
+Yeni kurulum deneme süresiyle başlar, sonrasında lisans kodu gerekir (**Ayarlar > Sistem > Lisans**).
+Lisanslı bilgisayar internetsiz de çalışır. Lisans biterse uygulama salt okunur olur; kayıtlar
+görüntülenebilir, yazdırılabilir ve yedeklenebilir. Lisans sunucusuna yalnızca lisans kodu, bilgisayar
+adı, cihaz kodu ve sürüm gönderilir.
 
 ---
 

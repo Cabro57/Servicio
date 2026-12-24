@@ -14,7 +14,8 @@ final class LicenseVerifier {
      * belgeleri geçersiz olur. Güncelleme imzasının anahtarı bilerek ayrıdır.
      */
     static final List<String> PUBLIC_KEYS = List.of(
-            "MCowBQYDK2VwAyEAOF674XvPNDgikgebvDqLgvVdvN2fh+9FlPISsiOVgxM=" // server-1 (lisans.silaelektronik.online)
+            "MCowBQYDK2VwAyEAOF674XvPNDgikgebvDqLgvVdvN2fh+9FlPISsiOVgxM=", // server-1 (lisans.silaelektronik.online)
+            "MCowBQYDK2VwAyEA8q9nYmtO7PqnSuJ7Q2KbMf7QQ0W43Qap0/1tW1YltgA="  // elle üretim: sunucu kaybolursa (license-offline.key, yayıncının bilgisayarında)
     );
 
     private final List<String> keys;

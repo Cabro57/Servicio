@@ -25,11 +25,11 @@ class LicenseServerContractTest {
     @Test
     void trialThenActivationThenSeatLimit() throws Exception {
         LicenseManager manager = manager(first);
-        assertEquals(LicenseStatus.State.TRIAL, manager.refresh(false).state());
+        assertEquals(LicenseStatus.State.TRIAL, manager.refresh().state());
         String code = System.getenv("SERVICIO_LICENSE_CODE");
         if (code == null) return;
         assertEquals(LicenseStatus.State.ACTIVE, manager.activate(code).state());
-        assertEquals(LicenseStatus.State.ACTIVE, manager.refresh(false).state());
+        assertEquals(LicenseStatus.State.ACTIVE, manager.refresh().state());
 
         LicenseManager other = manager(second);
         LicenseException full = assertThrows(LicenseException.class, () -> other.activate(code));
@@ -37,7 +37,7 @@ class LicenseServerContractTest {
         assertEquals("Tezgâh", full.machines.getFirst().name());
         other.removeMachine(code, full.machines.getFirst().activationId());
         assertEquals(LicenseStatus.State.ACTIVE, other.activate(code).state());
-        assertEquals(LicenseStatus.Reason.RELEASED, manager.refresh(false).reason());
+        assertEquals(LicenseStatus.Reason.RELEASED, manager.refresh().reason());
     }
 
     private static LicenseManager manager(Path folder) {
@@ -47,7 +47,7 @@ class LicenseServerContractTest {
                 new LicenseVerifier(List.of(System.getenv("SERVICIO_LICENSE_KEY"))), () -> machine, new LicenseManager.CodeStore() {
             public String get() { return code[0]; }
             public void set(String value) { code[0] = value; }
-        }, "Tezgâh", Clock.systemDefaultZone());
+        }, "Tezgâh", Clock.systemDefaultZone(), false);
     }
 
     private static final class MachineIdForTest {

@@ -223,6 +223,12 @@ public class UpdateModal extends JPanel {
                 // AVAILABLE; ya da bulunmuş sürüm dururken elle yeniden denetleniyor.
                 buttons("Sonra", "İndir ve kur", "icons/download.svg");
                 primary.setEnabled(state == State.AVAILABLE);
+                if (service.isOutsideUpdateRight()) {
+                    line("Bu sürüm güncelleme hakkınızın dışında", "icons/lock.svg", "Servicio.warningColor",
+                            "Güncelleme hakkınız bittikten sonra yayınlandı. Kullandığınız sürüm çalışmaya devam eder. "
+                                    + "Yeni sürümler için satıcınızla görüşün.");
+                    primary.setEnabled(false);
+                }
             }
         }
         revalidate();

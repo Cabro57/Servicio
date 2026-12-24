@@ -12,7 +12,9 @@ import tr.cabro.servicio.database.*;
 import tr.cabro.servicio.model.enums.BackupMode;
 import tr.cabro.servicio.service.ServiceManager;
 import tr.cabro.servicio.i18n.AppLocale;
+import tr.cabro.servicio.license.LicenseManager;
 import tr.cabro.servicio.settings.AppSettings;
+import tr.cabro.servicio.settings.SettingKeys;
 import tr.cabro.servicio.service.DbExecutor;
 import tr.cabro.servicio.updater.UpdateService;
 import tr.cabro.servicio.util.StartupTimer;
@@ -46,6 +48,7 @@ public final class Servicio {
     @Getter private MainUI frame;
     @Getter private static InactivityMonitor inactivityMonitor;
     @Getter private final UpdateService updateService;
+    @Getter private final LicenseManager licenseManager;
 
     private boolean running = false;
     /** Pencere açıldıktan sonra arka planda alınan açılış yedeği; kapanışta beklenir. */
@@ -92,6 +95,11 @@ public final class Servicio {
         ServiceManager.initialize();
         StartupTimer.mark("servisler");
 
+        // ── Lisans (ağı beklemez; yenileme run() sonrası arka planda) ─────────
+        licenseManager = createLicenseManager();
+        DatabaseManager.setWritable(() -> licenseManager.status().writable());
+        StartupTimer.mark("lisans");
+
         // ── Aktivite İzleyici ─────────────────────────────────────────────────
         splash.updateMessage("Arka plan işlemleri hazırlanıyor...");
         initInactivityMonitor();
@@ -108,6 +116,7 @@ public final class Servicio {
 
         BackupScheduler.start();
         DeviceAccessPurgeScheduler.start();
+        licenseManager.start();
 
         // Yazı tipi kaydı arka planda sürüyorsa burada (EDT dışında) beklenir; EDT donmaz.
         ApplicationBootstrap.awaitUiWarmup();
@@ -159,6 +168,7 @@ public final class Servicio {
 
             if (inactivityMonitor != null) inactivityMonitor.stop();
             if (updateService     != null) updateService.stop();
+            if (licenseManager    != null) licenseManager.stop();
             BackupScheduler.stop();
             DeviceAccessPurgeScheduler.stop();
 
@@ -189,6 +199,24 @@ public final class Servicio {
         }
     }
 
+
+    private LicenseManager createLicenseManager() {
+        LicenseManager.CodeStore codes = new LicenseManager.CodeStore() {
+            @Override
+            public String get() {
+                return ServiceManager.getAppSettingService().getString(SettingKeys.LICENSE_CODE, "");
+            }
+
+            @Override
+            public void set(String code) {
+                ServiceManager.getAppSettingService().setString(SettingKeys.LICENSE_CODE, code);
+            }
+        };
+        boolean existingInstall = DatabaseManager.getJdbi().withHandle(h -> h.createQuery(
+                        "SELECT (SELECT COUNT(*) FROM work_orders) + (SELECT COUNT(*) FROM customers) + (SELECT COUNT(*) FROM sales)")
+                .mapTo(Long.class).one()) > 0;
+        return new LicenseManager(dataFolder.toPath(), getAppVersion(), codes, existingInstall);
+    }
 
     private void initInactivityMonitor() {
         Action lockAction = new AbstractAction() {

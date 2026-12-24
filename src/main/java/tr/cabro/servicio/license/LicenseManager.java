@@ -5,11 +5,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tr.cabro.servicio.license.LicenseException.Code;
 
+import javax.swing.SwingUtilities;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -54,14 +57,18 @@ public final class LicenseManager {
 
     private volatile String machine;
     private ScheduledExecutorService scheduler;
+    private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+    /** İçinde kayıt bulunan, lisanslı sürüme yeni geçmiş kurulum: deneme yerine geçiş süresi ister. */
+    private final boolean existingInstall;
 
-    public LicenseManager(Path dataFolder, String appVersion, CodeStore codes) {
+    /** @param existingInstall lisanslı sürüme geçen, içinde kayıt bulunan kurulum */
+    public LicenseManager(Path dataFolder, String appVersion, CodeStore codes, boolean existingInstall) {
         this(dataFolder, new LicenseClient(LicenseClient.SERVER, appVersion), new LicenseVerifier(LicenseVerifier.PUBLIC_KEYS),
-                MachineId::read, codes, computerName(), Clock.systemDefaultZone());
+                MachineId::read, codes, computerName(), Clock.systemDefaultZone(), existingInstall);
     }
 
     LicenseManager(Path dataFolder, LicenseClient client, LicenseVerifier verifier, MachineSource machineSource,
-                   CodeStore codes, String machineName, Clock clock) {
+                   CodeStore codes, String machineName, Clock clock, boolean existingInstall) {
         this.file = new LicenseFile(dataFolder.resolve("license.json"));
         this.client = client;
         this.verifier = verifier;
@@ -69,6 +76,7 @@ public final class LicenseManager {
         this.codes = codes;
         this.machineName = machineName;
         this.clock = clock;
+        this.existingInstall = existingInstall;
         this.content = file.load(LocalDate.now(clock));
         this.document = stored(content.license());
         if (!file.exists()) save(); // ilk gün hemen kaydedilir
@@ -78,8 +86,29 @@ public final class LicenseManager {
         return LicenseStatus.of(document, content.firstDay(), today());
     }
 
+    /** Belge değiştiğinde EDT'de çağrılır. */
+    public void addListener(Runnable listener) {
+        listeners.add(listener);
+    }
+
+    public void removeListener(Runnable listener) {
+        listeners.remove(listener);
+    }
+
+    /** İşletmenin kayıtlı lisans kodu; yoksa boş. */
+    public String savedCode() {
+        return codes.get();
+    }
+
+    /**
+     * Bu tarihte yayınlanan sürüm lisansın güncelleme hakkı içinde mi? Belge yokken ve denemede her sürüm kurulabilir.
+     */
+    public synchronized boolean coversUpdate(LocalDate releasedOn) {
+        return document == null || document.coversUpdate(releasedOn);
+    }
+
     /** Açılıştan kısa süre sonra ve ardından düzenli olarak yeniler. Açılışı bekletmez. */
-    public synchronized void start(boolean existingInstall) {
+    public synchronized void start() {
         if (scheduler != null) return;
         scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "lisans-yenileme");
@@ -88,7 +117,7 @@ public final class LicenseManager {
         });
         scheduler.scheduleWithFixedDelay(() -> {
             try {
-                refresh(existingInstall);
+                refresh();
             } catch (LicenseException e) {
                 log.info("Lisans yenilenemedi ({}): {}", e.code, e.getMessage());
             } catch (RuntimeException e) {
@@ -118,10 +147,8 @@ public final class LicenseManager {
 
     /**
      * Belgeyi sunucudan yeniler. Belge yoksa kayıtlı kodla etkinleştirir, kod da yoksa denemeyi başlatır.
-     *
-     * @param existingInstall lisanslı sürüme geçen, içinde kayıt bulunan kurulum
      */
-    public LicenseStatus refresh(boolean existingInstall) throws LicenseException {
+    public LicenseStatus refresh() throws LicenseException {
         synchronized (operation) {
             rememberToday();
             String token;
@@ -173,7 +200,7 @@ public final class LicenseManager {
                 license = new Gson().fromJson(Files.readString(source), SignedLicense.class);
                 if (license == null) throw new IOException("dosya boş");
             } catch (IOException | RuntimeException e) {
-                throw new LicenseException(Code.INVALID_DOCUMENT, "Lisans dosyası okunamadı: " + e.getMessage(), java.util.List.of(), e);
+                throw new LicenseException(Code.INVALID_DOCUMENT, "Lisans dosyası okunamadı: " + e.getMessage(), List.of(), e);
             }
             accept(license, null);
             return status();
@@ -206,6 +233,7 @@ public final class LicenseManager {
             document = next;
             save();
         }
+        SwingUtilities.invokeLater(() -> listeners.forEach(Runnable::run));
     }
 
     private synchronized void rememberToday() {
@@ -257,7 +285,7 @@ public final class LicenseManager {
             try {
                 machine = machineSource.read();
             } catch (IOException e) {
-                throw new LicenseException(Code.UNREACHABLE, "Makine kimliği okunamadı: " + e.getMessage(), java.util.List.of(), e);
+                throw new LicenseException(Code.UNREACHABLE, "Makine kimliği okunamadı: " + e.getMessage(), List.of(), e);
             }
         }
         return machine;

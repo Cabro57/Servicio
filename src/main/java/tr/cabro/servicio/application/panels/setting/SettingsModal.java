@@ -141,6 +141,9 @@ public class SettingsModal extends JPanel {
         page("Sistem", "Kaynak Kullanımı", "Servicio hangi donanımda çalışıyor ve işlemci, bellek, disk ile ekrandan ne kadar kullanıyor.", "activity.svg",
                 "kaynak donanım işlemci cpu bellek ram disk ekran performans yavaş hız sistem",
                 SettingsResourcePanel::new);
+        page("Sistem", "Lisans", "Lisans durumu, lisans kodu ve internetsiz bilgisayar için lisans dosyası.", "badge-check.svg",
+                "lisans kod etkinleştir deneme süre satın al anahtar bilgisayar cihaz kodu salt okunur",
+                SettingsLicensePanel::new);
         page("Sistem", "Güncelleme", "Yüklü sürüm, yeni sürüm denetimi ve otomatik denetim.", "circle-arrow-up.svg",
                 "güncelleme sürüm versiyon yeni indir denetle kontrol otomatik atla yama",
                 SettingsUpdatePanel::new);

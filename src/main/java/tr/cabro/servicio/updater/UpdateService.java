@@ -87,6 +87,22 @@ public class UpdateService {
         return m != null && UpdateManager.sameVersion(m.getVersion(), currentVersion);
     }
 
+    /**
+     * Bulunan sürüm lisansın güncelleme hakkı bittikten sonra mı yayınlandı? Kritik yamalar her zaman kurulabilir;
+     * yayın tarihi okunamazsa engel konmaz.
+     */
+    public boolean isOutsideUpdateRight() {
+        UpdateManifest m = manifest;
+        tr.cabro.servicio.license.LicenseManager license = tr.cabro.servicio.Servicio.getInstance().getLicenseManager();
+        if (m == null || license == null || isHotfix() || m.getReleaseDate() == null) return false;
+        try {
+            return !license.coversUpdate(java.time.LocalDate.parse(m.getReleaseDate().substring(0, 10)));
+        } catch (RuntimeException e) {
+            log.warn("Yayın tarihi okunamadı: {}", m.getReleaseDate());
+            return false;
+        }
+    }
+
     public String getSkippedVersion() {
         String value = AppSettings.get().getUpdate().getSkippedVersion();
         return value == null || value.isBlank() ? null : value;
@@ -213,6 +229,10 @@ public class UpdateService {
     public synchronized void download() {
         UpdateManifest m = manifest;
         if (m == null || !(state == State.AVAILABLE || state == State.DOWNLOAD_FAILED)) return;
+        if (isOutsideUpdateRight()) {
+            log.info("v{} güncelleme hakkı dışında, indirilmedi.", m.getVersion());
+            return;
+        }
 
         int total = Math.max(1, m.getFiles() != null ? m.getFiles().size() : 1);
         int[] done = {0};

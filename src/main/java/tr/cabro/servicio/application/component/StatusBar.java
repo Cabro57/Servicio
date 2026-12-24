@@ -14,6 +14,7 @@ import tr.cabro.servicio.application.utils.Ikon;
 import tr.cabro.servicio.database.BackupManager;
 import tr.cabro.servicio.database.SqlDialect;
 import tr.cabro.servicio.i18n.Messages;
+import tr.cabro.servicio.license.LicenseManager;
 import tr.cabro.servicio.settings.AppSettings;
 import tr.cabro.servicio.model.enums.ServiceStatus;
 import tr.cabro.servicio.service.ServiceManager;
@@ -52,6 +53,9 @@ public class StatusBar extends JPanel {
     private final Segment ready = new Segment("Teslime hazır", "Teslime hazır servisleri listele");
     private final Segment debt = new Segment("Borçlu", "Borçlu müşterileri (cari hesaplar) aç");
 
+    private final LicenseManager licenseManager = Servicio.getInstance().getLicenseManager();
+    private final Runnable licenseListener = this::showLicense;
+    private final JButton license = systemItem("Lisans bilgisini aç");
     private final JButton mode = systemItem(null);
     private final JButton backup = systemItem("Yedekleme ayarlarını aç");
     private final JButton version = systemItem(null);
@@ -61,7 +65,7 @@ public class StatusBar extends JPanel {
 
     public StatusBar() {
         setLayout(new MigLayout("insets 0 4 0 4, gap 0, filly, hidemode 3",
-                "[][][][][][][]push[][][][][][][]", "[center]"));
+                "[][][][][][][]push[][][][][][][][][]", "[center]"));
         setOpaque(false);
 
         cash.addActionListener(e -> QuickAction.CASH_REPORT.run());
@@ -80,6 +84,10 @@ public class StatusBar extends JPanel {
         UpdateIndicator update = new UpdateIndicator();
         add(update);
         add(divider(update));
+        showLicense();
+        license.addActionListener(e -> FormManager.showSettings("Sistem/Lisans"));
+        add(license);
+        add(divider(license));
         add(mode);
         add(divider());
         add(backup);
@@ -188,7 +196,18 @@ public class StatusBar extends JPanel {
 
     // ------------------------------------------------------------------ veri
 
+    /** Lisans yalnızca söyleyecek bir şeyi varken görünür (deneme, ek süre, salt okunur). */
+    private void showLicense() {
+        LicenseText text = LicenseText.of(licenseManager.status());
+        license.setVisible(text.shortText() != null);
+        license.setText(text.shortText());
+        license.setIcon(new Ikon(text.icon(), 13, text.color()));
+        license.putClientProperty(FlatClientProperties.STYLE, "arc: 8; margin: 2,8,2,8; iconTextGap: 6; font: -1;"
+                + " toolbar.hoverBackground: fade($Label.foreground,6%); foreground: $" + text.color());
+    }
+
     public void refresh() {
+        showLicense();
         refreshBackup();
         if (loading) return;
         loading = true;
@@ -269,12 +288,14 @@ public class StatusBar extends JPanel {
     public void addNotify() {
         super.addNotify();
         timer.start();
+        licenseManager.addListener(licenseListener);
         refresh();
     }
 
     @Override
     public void removeNotify() {
         timer.stop();
+        licenseManager.removeListener(licenseListener);
         super.removeNotify();
     }
 }

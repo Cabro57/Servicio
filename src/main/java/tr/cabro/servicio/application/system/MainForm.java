@@ -3,7 +3,9 @@ package tr.cabro.servicio.application.system;
 import com.formdev.flatlaf.FlatClientProperties;
 import net.miginfocom.swing.MigLayout;
 import raven.modal.Drawer;
+import tr.cabro.servicio.Servicio;
 import tr.cabro.servicio.application.component.FormSearchButton;
+import tr.cabro.servicio.application.component.LicenseBanner;
 import tr.cabro.servicio.application.component.RefreshLine;
 import tr.cabro.servicio.application.component.StatusBar;
 import tr.cabro.servicio.application.utils.Ikon;
@@ -18,9 +20,10 @@ public class MainForm extends JPanel {
     }
 
     private void init() {
-        setLayout(new MigLayout("fillx,wrap,insets 0,gap 0", "[fill]", "[][][fill,grow][]"));
+        setLayout(new MigLayout("fillx,wrap,insets 0,gap 0,hidemode 3", "[fill]", "[][][][fill,grow][]"));
         add(createHeader());
         add(createRefreshLine(), "height 3!");
+        add(new LicenseBanner(Servicio.getInstance().getLicenseManager()));
         add(createMain());
         add(new JSeparator(), "height 2!");
         add(createFooter());
