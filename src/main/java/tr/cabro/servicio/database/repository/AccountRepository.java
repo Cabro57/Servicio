@@ -22,8 +22,11 @@ import java.util.Optional;
 public interface AccountRepository extends SqlObject {
 
     @RegisterBeanMapper(OpenDocumentDto.class)
-    @SqlQuery("SELECT document_type, document_id, customer_id, document_date, total_amount, allocated_amount, remaining_amount " +
-            "FROM v_document_balances WHERE customer_id = :customerId AND remaining_amount > 0 ORDER BY document_date ASC")
+    @SqlQuery("SELECT db.document_type, db.document_id, db.customer_id, COALESCE(wo.received_at, db.document_date) AS document_date, " +
+            "db.total_amount, db.allocated_amount, db.remaining_amount " +
+            "FROM v_document_balances db " +
+            "LEFT JOIN v_work_orders wo ON db.document_type = 'WORK_ORDER' AND wo.id = db.document_id " +
+            "WHERE db.customer_id = :customerId AND db.remaining_amount > 0 ORDER BY 4 ASC")
     List<OpenDocumentDto> findOpenDocumentsByCustomer(@Bind("customerId") Long customerId);
 
     @RegisterBeanMapper(CustomerBalanceDto.class)

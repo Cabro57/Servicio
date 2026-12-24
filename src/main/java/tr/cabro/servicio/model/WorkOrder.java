@@ -79,6 +79,14 @@ public class WorkOrder {
     private List<Payment> payments = new ArrayList<>();
     private List<WorkOrderNote> technicianNotes = new ArrayList<>();
 
+    /**
+     * Cihazın geliş tarihi: teslim alma anı, yoksa kayıt anı. Listeler, geçmişler ve belgeler bunu
+     * gösterir; createdAt yalnızca kaydın sisteme girildiği andır.
+     */
+    public LocalDateTime getArrivalDate() {
+        return receivedAt != null ? receivedAt : createdAt;
+    }
+
     // =======================================================================
     // FİNANSAL HESAPLAMA METODLARI
     // =======================================================================

@@ -26,7 +26,7 @@ public class DeviceIntakeSlipGenerator implements ServiceFormGenerator {
         ThermalSlip slip = ThermalSlip.create()
                 .shopHeader(shop)
                 .titleBand("Cihaz Kabul Fişi")
-                .documentLine(code, workOrder.getCreatedAt())
+                .documentLine(code, workOrder.getArrivalDate())
                 .bigCode("Takip No", code)
                 .field("Müşteri", customer != null ? customer.getFullName() : null)
                 .field("Telefon", customer != null && customer.getPhoneNumber1() != null

@@ -32,8 +32,8 @@ public interface ReportRepository {
             "      SELECT SUM(sai.purchase_price * sai.quantity) FROM sale_items sai JOIN sales sa2 ON sa2.id = sai.sale_id " +
             "      WHERE sa2.is_deleted = 0 AND sa2.sale_date >= :startDate AND sa2.sale_date < date(:endDate, '+1 day')" +
             "  ), 0.0)) AS total_profit " +
-            "FROM work_orders s " +
+            "FROM v_work_orders s " +
             "LEFT JOIN work_order_items si ON s.id = si.service_id " +
-            "WHERE s.created_at >= :startDate AND s.created_at < date(:endDate, '+1 day')")
+            "WHERE s.received_at >= :startDate AND s.received_at < date(:endDate, '+1 day')")
     SummaryCardDto getSummaryCards(@Bind("startDate") String startDate, @Bind("endDate") String endDate);
 }

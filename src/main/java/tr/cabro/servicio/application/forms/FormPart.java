@@ -95,7 +95,7 @@ public class FormPart extends Form {
                 new ColumnDef<WorkOrder>("No", String.class, s -> "SRV-" + s.getId()).alignment(SwingConstants.LEADING),
                 new ColumnDef<WorkOrder>("Müşteri", WorkOrder.class, s -> s).alignment(SwingConstants.LEADING),
                 new ColumnDef<WorkOrder>("Cihaz", Device.class, WorkOrder::getDevice).alignment(SwingConstants.LEADING),
-                new ColumnDef<WorkOrder>("Tarih", String.class, s -> s.getCreatedAt() != null ? s.getCreatedAt().format(DateFormats.dateTime()) : "-")
+                new ColumnDef<WorkOrder>("Tarih", String.class, s -> s.getArrivalDate() != null ? s.getArrivalDate().format(DateFormats.dateTime()) : "-")
                         .alignment(SwingConstants.LEADING),
                 new ColumnDef<WorkOrder>("Adet", Integer.class, this::usedQuantity).alignment(SwingConstants.CENTER),
                 ColumnDef.<WorkOrder>badge("Durum", ServiceStatus.class, WorkOrder::getServiceStatus)

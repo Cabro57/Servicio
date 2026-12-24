@@ -118,7 +118,7 @@ public class DeviceAccessCredentialService {
                 continue;
             }
 
-            WorkOrder latest = workOrders.get(0); // findByDeviceId created_at DESC sıralı
+            WorkOrder latest = workOrders.get(0); // findByDeviceId received_at DESC sıralı
             save(latest.getId(), DeviceAccessType.PASSWORD, legacy.getPassword()).join();
             deviceRepository.clearPassword(legacy.getId());
             migrated++;

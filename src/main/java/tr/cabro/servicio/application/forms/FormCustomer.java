@@ -191,7 +191,7 @@ public class FormCustomer extends Form {
         servicesSection = new CustomerListSection<>("Servis Geçmişi", Arrays.asList(
                 new ColumnDef<>("Kayıt No", String.class, s -> "SRV-" + s.getId()),
                 new ColumnDef<>("Cihaz", Device.class, WorkOrder::getDevice),
-                new ColumnDef<>("Tarih", String.class, s -> s.getCreatedAt() != null ? s.getCreatedAt().format(DateFormats.dateTime()) : "-"),
+                new ColumnDef<>("Tarih", String.class, s -> s.getArrivalDate() != null ? s.getArrivalDate().format(DateFormats.dateTime()) : "-"),
                 ColumnDef.badge("Durum", ServiceStatus.class, WorkOrder::getServiceStatus),
                 ColumnDef.currency("Ücret", WorkOrder::getTotalServiceAmount),
                 ColumnDef.actionColumn("İşlem")
@@ -443,7 +443,7 @@ public class FormCustomer extends Form {
         for (WorkOrder w : orders) {
             String device = w.getDevice() != null ? w.getDevice().getBrand() + " " + w.getDevice().getModel() : "Cihaz belirtilmedi";
             String status = w.getServiceStatus() != null ? " — " + w.getServiceStatus().getDisplayName() : "";
-            all.add(new CustomerActivity(CustomerActivity.Kind.SERVICE, w.getCreatedAt(),
+            all.add(new CustomerActivity(CustomerActivity.Kind.SERVICE, w.getArrivalDate(),
                     "SRV-" + w.getId() + " · " + device + status, w.getTotalServiceAmount(), w));
         }
         for (Sale s : sales) {

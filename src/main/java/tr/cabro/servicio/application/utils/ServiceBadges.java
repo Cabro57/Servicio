@@ -49,10 +49,10 @@ public final class ServiceBadges {
         return null;
     }
 
-    /** Kayıttan bu yana geçen takvim günü. */
+    /** Gelişten bu yana geçen takvim günü. */
     public static long daysSinceCreated(WorkOrder s) {
-        if (s.getCreatedAt() == null) return 0;
-        return ChronoUnit.DAYS.between(s.getCreatedAt().toLocalDate(), LocalDate.now());
+        if (s.getArrivalDate() == null) return 0;
+        return ChronoUnit.DAYS.between(s.getArrivalDate().toLocalDate(), LocalDate.now());
     }
 
     /**
@@ -61,7 +61,7 @@ public final class ServiceBadges {
      */
     public static String sinceText(WorkOrder wo, String verb) {
         LocalDateTime changed = wo.getStatusChangedAt();
-        LocalDateTime time = changed != null ? changed : wo.getCreatedAt();
+        LocalDateTime time = changed != null ? changed : wo.getArrivalDate();
         if (time == null) return "";
         String v = changed == null ? "serviste" : verb;
         long days = ChronoUnit.DAYS.between(time.toLocalDate(), LocalDate.now());
@@ -71,7 +71,7 @@ public final class ServiceBadges {
 
     /** Durumun kaç gündür değişmediği (durum değişim anı yoksa geliş tarihinden). */
     public static long daysInStatus(WorkOrder wo) {
-        LocalDateTime time = wo.getStatusChangedAt() != null ? wo.getStatusChangedAt() : wo.getCreatedAt();
+        LocalDateTime time = wo.getStatusChangedAt() != null ? wo.getStatusChangedAt() : wo.getArrivalDate();
         return time == null ? 0 : ChronoUnit.DAYS.between(time.toLocalDate(), LocalDate.now());
     }
 }

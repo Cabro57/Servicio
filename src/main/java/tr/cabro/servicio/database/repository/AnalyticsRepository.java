@@ -12,8 +12,8 @@ import java.util.List;
  * Ana sayfa grafikleri ve Raporlar sayfasının sorguları. Sonuç şekilleri çok çeşitli olduğu için
  * SqlObject arayüzü yerine düz Jdbi sorgularıyla yazıldı; her sorgu küçük bir kayıt döndürür.
  * <p>
- * Tarih kuralları uygulamanın geri kalanıyla aynı: servis cirosu açılış tarihine
- * ({@code work_orders.created_at}), satış {@code sale_date}'e, tahsilat {@code payment_date}'e
+ * Tarih kuralları uygulamanın geri kalanıyla aynı: servis cirosu teslim alma tarihine
+ * ({@code v_work_orders.received_at}), satış {@code sale_date}'e, tahsilat {@code payment_date}'e
  * yazılır. Aralık {@code [from, to]} iki uç dahil gün olarak verilir. Silinmiş kayıtlar sayılmaz.
  * İade fişlerinde tutar ve kalem adedi zaten negatif olduğu için toplamlar kendiliğinden netleşir.
  */
@@ -84,7 +84,7 @@ public class AnalyticsRepository {
     public LocalDate firstActivity() {
         String day = jdbi.withHandle(h -> h.createQuery(
                         "SELECT MIN(d) FROM (" +
-                                " SELECT MIN(date(created_at)) AS d FROM work_orders WHERE is_deleted = 0" +
+                                " SELECT MIN(date(received_at)) AS d FROM v_work_orders WHERE is_deleted = 0" +
                                 " UNION ALL SELECT MIN(date(sale_date)) FROM sales WHERE is_deleted = 0" +
                                 " UNION ALL SELECT MIN(date(COALESCE(payment_date, created_at))) FROM payments)")
                 .mapTo(String.class).findOne().orElse(null));
@@ -98,13 +98,13 @@ public class AnalyticsRepository {
     public List<FinancePoint> financeTrend(Bucket bucket, LocalDate from, LocalDate to) {
         String sql = "SELECT k, SUM(labor) labor, SUM(part_rev) part_rev, SUM(part_cost) part_cost," +
                 " SUM(sale) sale, SUM(sale_cost) sale_cost, SUM(ret) ret, SUM(ret_cost) ret_cost FROM (" +
-                "  SELECT " + bucket.sql("wo.created_at") + " AS k," +
+                "  SELECT " + bucket.sql("wo.received_at") + " AS k," +
                 "   COALESCE(SUM(CASE WHEN i.item_type = 'LABOR' THEN i.unit_price * i.quantity END), 0) AS labor," +
                 "   COALESCE(SUM(CASE WHEN i.item_type = 'PART' THEN i.unit_price * i.quantity END), 0) AS part_rev," +
                 "   COALESCE(SUM(CASE WHEN i.item_type = 'PART' THEN i.purchase_price * i.quantity END), 0) AS part_cost," +
                 "   0 AS sale, 0 AS sale_cost, 0 AS ret, 0 AS ret_cost" +
-                "  FROM work_orders wo LEFT JOIN work_order_items i ON i.service_id = wo.id" +
-                "  WHERE wo.is_deleted = 0 AND " + range("wo.created_at") + " GROUP BY k" +
+                "  FROM v_work_orders wo LEFT JOIN work_order_items i ON i.service_id = wo.id" +
+                "  WHERE wo.is_deleted = 0 AND " + range("wo.received_at") + " GROUP BY k" +
                 "  UNION ALL" +
                 "  SELECT " + bucket.sql("sa.sale_date") + " AS k, 0, 0, 0," +
                 "   COALESCE(SUM(CASE WHEN sa.type = 'SALE' THEN sa.total_amount END), 0)," +
@@ -122,11 +122,11 @@ public class AnalyticsRepository {
     // Servis
     // =========================================================================
 
-    /** Açılan servisler açılış gününe, teslim edilenler teslim gününe yazılır. */
+    /** Gelen servisler teslim alma gününe, teslim edilenler teslim gününe yazılır. */
     public List<FlowPoint> serviceFlow(Bucket bucket, LocalDate from, LocalDate to) {
         String sql = "SELECT k, SUM(o) opened, SUM(d) delivered FROM (" +
-                " SELECT " + bucket.sql("created_at") + " AS k, COUNT(*) AS o, 0 AS d FROM work_orders" +
-                "  WHERE is_deleted = 0 AND " + range("created_at") + " GROUP BY k" +
+                " SELECT " + bucket.sql("received_at") + " AS k, COUNT(*) AS o, 0 AS d FROM v_work_orders" +
+                "  WHERE is_deleted = 0 AND " + range("received_at") + " GROUP BY k" +
                 " UNION ALL" +
                 " SELECT " + bucket.sql("delivery_date") + " AS k, 0, COUNT(*) FROM v_work_orders" +
                 "  WHERE is_deleted = 0 AND service_status = 'DELIVERED' AND " + range("delivery_date") + " GROUP BY k" +
@@ -136,15 +136,15 @@ public class AnalyticsRepository {
 
     public ServiceStats serviceStats(LocalDate from, LocalDate to) {
         String sql = "SELECT" +
-                " (SELECT COUNT(*) FROM work_orders WHERE is_deleted = 0 AND " + range("created_at") + ") AS opened," +
+                " (SELECT COUNT(*) FROM v_work_orders WHERE is_deleted = 0 AND " + range("received_at") + ") AS opened," +
                 " (SELECT COUNT(*) FROM v_work_orders WHERE is_deleted = 0 AND service_status = 'DELIVERED' AND " + range("delivery_date") + ") AS delivered," +
                 " (SELECT COUNT(*) FROM v_work_orders WHERE is_deleted = 0 AND service_status = 'RETURN'" +
                 "   AND " + range("delivery_date") + ") AS returned," +
                 // Serviste kalma süresi teslim almadan teslime kadar (kayıt açılış anı değil).
                 " (SELECT AVG(julianday(delivery_date) - julianday(received_at)) FROM v_work_orders" +
                 "   WHERE is_deleted = 0 AND service_status = 'DELIVERED' AND " + range("delivery_date") + ") AS avg_days," +
-                " (SELECT AVG(t) FROM (SELECT SUM(i.unit_price * i.quantity) AS t FROM work_orders wo" +
-                "   JOIN work_order_items i ON i.service_id = wo.id WHERE wo.is_deleted = 0 AND " + range("wo.created_at") +
+                " (SELECT AVG(t) FROM (SELECT SUM(i.unit_price * i.quantity) AS t FROM v_work_orders wo" +
+                "   JOIN work_order_items i ON i.service_id = wo.id WHERE wo.is_deleted = 0 AND " + range("wo.received_at") +
                 "   GROUP BY wo.id HAVING SUM(i.unit_price * i.quantity) > 0) q) AS avg_ticket," +
                 " (SELECT COUNT(*) FROM work_orders WHERE is_deleted = 0 AND service_status NOT IN ('DELIVERED', 'RETURN')) AS open_now";
         return jdbi.withHandle(h -> h.createQuery(sql).bind("from", from.toString()).bind("to", to.toString())
@@ -166,7 +166,7 @@ public class AnalyticsRepository {
                 " COALESCE(SUM((SELECT SUM(i.unit_price * i.quantity) FROM work_order_items i WHERE i.service_id = wo.id)), 0) AS revenue," +
                 " AVG(CASE WHEN wo.service_status = 'DELIVERED' THEN julianday(wo.delivery_date) - julianday(wo.received_at) END) AS avg_days" +
                 " FROM v_work_orders wo JOIN devices d ON d.id = wo.device_id JOIN " + table + " g ON g.id = " + fk +
-                " WHERE wo.is_deleted = 0 AND " + range("wo.created_at") +
+                " WHERE wo.is_deleted = 0 AND " + range("wo.received_at") +
                 " GROUP BY g.id ORDER BY cnt DESC, revenue DESC";
         return list(sql, from, to, (rs, ctx) -> new Breakdown(rs.getString("name"), rs.getLong("cnt"),
                 rs.getDouble("revenue"), orNaN(rs.getObject("avg_days"))));
@@ -176,8 +176,8 @@ public class AnalyticsRepository {
     public List<ItemRow> serviceItems(String itemType, LocalDate from, LocalDate to, int limit) {
         String sql = "SELECT i.item_name AS name, SUM(i.quantity) AS qty, SUM(i.unit_price * i.quantity) AS revenue," +
                 " SUM(CASE WHEN i.item_type = 'PART' THEN i.purchase_price * i.quantity ELSE 0 END) AS cost" +
-                " FROM work_order_items i JOIN work_orders wo ON wo.id = i.service_id" +
-                " WHERE wo.is_deleted = 0 AND i.item_type = :type AND " + range("wo.created_at") +
+                " FROM work_order_items i JOIN v_work_orders wo ON wo.id = i.service_id" +
+                " WHERE wo.is_deleted = 0 AND i.item_type = :type AND " + range("wo.received_at") +
                 " GROUP BY i.item_name ORDER BY revenue DESC, qty DESC LIMIT :limit";
         return jdbi.withHandle(h -> h.createQuery(sql).bind("from", from.toString()).bind("to", to.toString())
                 .bind("type", itemType).bind("limit", limit).map(ITEM_ROW).list());
@@ -270,8 +270,9 @@ public class AnalyticsRepository {
     /** Dönemde en çok iş getiren müşteriler: servis ve satış tutarı, aynı dönemde ödedikleri. */
     public List<CustomerRow> topCustomers(LocalDate from, LocalDate to, int limit) {
         String sql = "SELECT * FROM (SELECT c.id AS id, " + CUSTOMER_NAME + " AS name," +
-                " (SELECT COALESCE(SUM(total_amount), 0) FROM v_document_totals t WHERE t.customer_id = c.id" +
-                "   AND t.document_type = 'WORK_ORDER' AND " + range("t.document_date") + ") AS service," +
+                " (SELECT COALESCE(SUM(total_amount), 0) FROM v_document_totals t" +
+                "   JOIN v_work_orders wo ON wo.id = t.document_id WHERE t.customer_id = c.id" +
+                "   AND t.document_type = 'WORK_ORDER' AND " + range("wo.received_at") + ") AS service," +
                 " (SELECT COALESCE(SUM(total_amount), 0) FROM v_document_totals t WHERE t.customer_id = c.id" +
                 "   AND t.document_type = 'SALE' AND " + range("t.document_date") + ") AS sale," +
                 " (SELECT COALESCE(SUM(amount), 0) FROM payments p WHERE p.customer_id = c.id AND " + range("COALESCE(p.payment_date, p.created_at)") + ") AS paid" +
@@ -287,7 +288,8 @@ public class AnalyticsRepository {
     /** Bize borcu olan müşteriler (anlık) ve en eski açık belgelerinin tarihi. */
     public List<DebtorRow> debtors(int limit) {
         String sql = "SELECT c.id, " + CUSTOMER_NAME + " AS name, c.phone_number_1, b.balance," +
-                " (SELECT MIN(date(db.document_date)) FROM v_document_balances db WHERE db.customer_id = c.id" +
+                " (SELECT MIN(date(COALESCE(wo.received_at, db.document_date))) FROM v_document_balances db" +
+                "   LEFT JOIN v_work_orders wo ON db.document_type = 'WORK_ORDER' AND wo.id = db.document_id WHERE db.customer_id = c.id" +
                 "   AND db.remaining_amount > 0.005) AS oldest" +
                 " FROM v_customer_balances b JOIN customers c ON c.id = b.customer_id" +
                 " WHERE b.balance > 0.005 ORDER BY b.balance DESC LIMIT :limit";

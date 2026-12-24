@@ -307,7 +307,7 @@ public class FormDevice extends Form {
             List<DeviceLoan> loans = loanF.join();
             List<HistoryEntry> list = new ArrayList<>();
             for (WorkOrder wo : workOrders) {
-                list.add(new HistoryEntry(HistoryEntry.Kind.SERVICE, wo.getCreatedAt(), wo.getCustomer(), wo, null, null));
+                list.add(new HistoryEntry(HistoryEntry.Kind.SERVICE, wo.getArrivalDate(), wo.getCustomer(), wo, null, null));
             }
             for (DeviceTransaction tr : trF.join()) {
                 HistoryEntry.Kind kind = tr.getType() == DeviceTransactionType.PURCHASE

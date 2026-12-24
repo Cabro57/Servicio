@@ -25,7 +25,7 @@ public class DeviceIntakeFormGenerator implements ServiceFormGenerator {
         Device device = workOrder.getDevice();
 
         DocumentWriter pdf = DocumentWriter.open(format, outFile, shop, "Cihaz Kabul Formu",
-                "SRV-" + workOrder.getId(), date(workOrder.getCreatedAt()));
+                "SRV-" + workOrder.getId(), date(workOrder.getArrivalDate()));
         try {
             pdf.section("Müşteri ve Cihaz");
             pdf.fields(new String[][]{

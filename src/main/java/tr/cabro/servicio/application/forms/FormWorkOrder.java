@@ -266,7 +266,7 @@ public class FormWorkOrder extends Form {
         Customer c = workOrder.getCustomer();
         Device d = workOrder.getDevice();
         String since = null;
-        java.time.LocalDateTime received = workOrder.getReceivedAt() != null ? workOrder.getReceivedAt() : workOrder.getCreatedAt();
+        java.time.LocalDateTime received = workOrder.getArrivalDate();
         if (received != null) {
             long days = java.time.temporal.ChronoUnit.DAYS.between(received.toLocalDate(),
                     workOrder.getDeliveryDate() != null ? workOrder.getDeliveryDate().toLocalDate() : java.time.LocalDate.now());

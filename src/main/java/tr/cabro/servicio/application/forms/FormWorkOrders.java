@@ -245,7 +245,7 @@ public class FormWorkOrders extends AbstractTableForm {
                 new ColumnDef<WorkOrder>("Cihaz", WorkOrder.class, s -> s).alignment(SwingConstants.LEADING)
                         .lookupFilter("d.device_type_id", Lookups.deviceTypes()),
                 new ColumnDef<WorkOrder>("Şikâyet", String.class, FormWorkOrders::faultText).alignment(SwingConstants.LEADING),
-                new ColumnDef<WorkOrder>("Geliş", WorkOrder.class, s -> s).alignment(SwingConstants.LEADING).dateRangeFilter("s.created_at"),
+                new ColumnDef<WorkOrder>("Geliş", WorkOrder.class, s -> s).alignment(SwingConstants.LEADING).dateRangeFilter("s.received_at"),
                 new ColumnDef<WorkOrder>("Ücret", WorkOrder.class, s -> s).alignment(SwingConstants.TRAILING),
                 ColumnDef.<WorkOrder>badge("Durum", ServiceStatus.class, WorkOrder::getServiceStatus).enumFilter("s.service_status", ServiceStatus.class),
                 ColumnDef.<WorkOrder>actionColumn("")
@@ -301,7 +301,7 @@ public class FormWorkOrders extends AbstractTableForm {
             return d == null ? "" : d.getBrand() + " " + d.getModel();
         }));
         sorter.setComparator(DATE_COLUMN, Comparator.comparing(s -> {
-            LocalDateTime date = s == null ? null : ((WorkOrder) s).getCreatedAt();
+            LocalDateTime date = s == null ? null : ((WorkOrder) s).getArrivalDate();
             return date != null ? date : LocalDateTime.MIN;
         }));
         sorter.setSortKeys(Collections.singletonList(new RowSorter.SortKey(DATE_COLUMN, SortOrder.DESCENDING)));
@@ -497,7 +497,7 @@ public class FormWorkOrders extends AbstractTableForm {
         // Servis: durum rengiyle nokta, SRV no; altında geliş saati.
         table.getColumnModel().getColumn(0).setCellRenderer(new StatusDotCellRenderer<WorkOrder>(
                 s -> "SRV-" + s.getId(),
-                s -> s.getCreatedAt() != null ? RowParts.when(s.getCreatedAt()) : "",
+                s -> s.getArrivalDate() != null ? RowParts.when(s.getArrivalDate()) : "",
                 s -> s.getServiceStatus() != null ? s.getServiceStatus().getBadgeColor() : null));
 
         table.getColumnModel().getColumn(1).setCellRenderer(new MultiLineTableCellRenderer<Customer>(
@@ -531,12 +531,12 @@ public class FormWorkOrders extends AbstractTableForm {
 
         // Geliş günü + ne zamandır serviste / teslim / iade; açık iş 7 günü aşınca uyarı rengi; teslimde garanti.
         table.getColumnModel().getColumn(4).setCellRenderer(new MultiLineTableCellRenderer<WorkOrder>(
-                s -> s.getCreatedAt() != null ? RowParts.day(s.getCreatedAt()) : "Tarih yok",
+                s -> s.getArrivalDate() != null ? RowParts.day(s.getArrivalDate()) : "Tarih yok",
                 s -> {
                     String deliv = s.getDeliveryDate() != null ? Format.formatDate(s.getDeliveryDate()) : "-";
                     if (s.getServiceStatus() == ServiceStatus.RETURN) return "İade: " + deliv;
                     if (s.getServiceStatus() == ServiceStatus.DELIVERED) return "Teslim: " + deliv + warranty(s);
-                    if (s.getCreatedAt() == null) return "";
+                    if (s.getArrivalDate() == null) return "";
                     long days = openDays(s);
                     return days <= 0 ? "Bugün geldi" : days + " gündür serviste";
                 },
@@ -608,15 +608,15 @@ public class FormWorkOrders extends AbstractTableForm {
         return "  ·  garanti bitişi " + Format.formatDate(end);
     }
 
-    /** Kayıttan bu yana geçen gün (teslim edilmişse de bugüne göre; yalnızca açık işlerde anlamlıdır). */
+    /** Gelişten bu yana geçen gün (teslim edilmişse de bugüne göre; yalnızca açık işlerde anlamlıdır). */
     private static long openDays(WorkOrder s) {
-        java.time.LocalDateTime received = s.getReceivedAt() != null ? s.getReceivedAt() : s.getCreatedAt();
+        java.time.LocalDateTime received = s.getArrivalDate();
         return java.time.temporal.ChronoUnit.DAYS.between(received.toLocalDate(), java.time.LocalDate.now());
     }
 
     /** Atölyede 7 günü aşmış açık iş: satır soluk kalmasın, süre uyarı rengine dönsün. */
     private static boolean isLingering(WorkOrder s) {
-        if (s.getCreatedAt() == null) return false;
+        if (s.getArrivalDate() == null) return false;
         ServiceStatus st = s.getServiceStatus();
         boolean open = Arrays.asList(OPEN_STATUSES).contains(st);
         return open && openDays(s) >= 7;

@@ -439,10 +439,10 @@ public class WorkOrderService {
         });
     }
 
-    /** Verilen gün açılan iş emri sayısı. */
+    /** Verilen gün teslim alınan iş emri sayısı. */
     public CompletableFuture<Long> countCreatedOn(java.time.LocalDate date) {
         LocalDateTime start = date.atStartOfDay();
-        return DbExecutor.supply(() -> workOrderRepository.countCreatedBetween(start, start.plusDays(1)));
+        return DbExecutor.supply(() -> workOrderRepository.countReceivedBetween(start, start.plusDays(1)));
     }
 
     public CompletableFuture<Void> setDelivered(Long serviceId) {
