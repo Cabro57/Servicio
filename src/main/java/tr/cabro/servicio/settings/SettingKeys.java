@@ -27,5 +27,8 @@ public final class SettingKeys {
     /** Çevrimiçi IMEI sorgusu (imeidb.xyz) API anahtarı; boşsa yalnızca dükkânın kendi kayıtlarına bakılır. */
     public static final String IMEI_API_KEY = "imei.api_key";
 
+    /** İşletmenin lisans kodu; ortak veritabanına bağlanan diğer bilgisayarlar bununla etkinleşir. */
+    public static final String LICENSE_CODE = "license.code";
+
     private SettingKeys() {}
 }
