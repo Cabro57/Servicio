@@ -1,6 +1,6 @@
 {
-  "version": "2.20.0",
-  "releaseDate": "2026-12-24",
+  "version": "2.20.1",
+  "releaseDate": "2027-01-01",
   "minRequiredVersion": "2.0.0",
   "releasesApiUrl": "https://api.github.com/repos/Cabro57/Servicio/releases/latest",
   "files": [
@@ -8,9 +8,9 @@
       "source": "github",
       "name": "servicio.jar",
       "path": "servicio.jar",
-      "url": "https://github.com/Cabro57/Servicio/releases/download/v2.20.0/servicio.jar",
-      "sha256": "adbe563c92343bc92fa48168597378811e8ee72a863e0a4cfdb7bf796f075167",
-      "size": 13481004
+      "url": "https://github.com/Cabro57/Servicio/releases/download/v2.20.1/servicio.jar",
+      "sha256": "a0459f16ba3a9a051fc7cd34c839744b0708af24ff9fe5ea7a442595757c34a9",
+      "size": 13481104
     },
     {
       "source": "maven",
