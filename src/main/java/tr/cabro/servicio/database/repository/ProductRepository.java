@@ -86,7 +86,7 @@ public interface ProductRepository extends SqlObject {
     @SqlQuery("SELECT id, barcode, name, brand, category_id, supplier_id, purchase_price, sale_price, purchase_currency, " +
             "purchase_price_original, sale_currency, sale_price_original, stock_quantity, min_stock_level, " +
             "description, is_deleted, created_at, updated_at FROM products WHERE is_deleted = 0 " +
-            "ORDER BY created_at DESC LIMIT :limit OFFSET :offset")
+            "ORDER BY created_at DESC, id DESC LIMIT :limit OFFSET :offset")
     List<Product> findAllPaged(@Bind("limit") int limit, @Bind("offset") int offset);
 
     @SqlQuery("SELECT COUNT(*) FROM products WHERE is_deleted = 0")
@@ -138,7 +138,7 @@ public interface ProductRepository extends SqlObject {
         // Sıralama seçilmediyse: aramada ada göre, aksi halde en yeni önce (eski davranış).
         String order = sortKey != null && SORTS.containsKey(sortKey) ? " ORDER BY " + SORTS.get(sortKey)
                 : searching ? " ORDER BY p.name" : " ORDER BY p.created_at DESC";
-        String listSql = SEARCH_SELECT + SEARCH_FROM + whereClause + order + " LIMIT :limit OFFSET :offset";
+        String listSql = SEARCH_SELECT + SEARCH_FROM + whereClause + order + ", p.id DESC LIMIT :limit OFFSET :offset";
         String countSql = "SELECT COUNT(*) " + SEARCH_FROM + whereClause;
 
         java.util.List<Product> items = getHandle().createQuery(listSql).bindMap(params).mapToBean(Product.class).list();

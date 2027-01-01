@@ -61,24 +61,24 @@ public interface WorkOrderRepository extends SqlObject {
     @SqlUpdate("DELETE FROM work_orders WHERE id = :id")
     void delete(@Bind("id") Long id);
 
-    @SqlQuery("SELECT * FROM v_work_orders ORDER BY received_at DESC")
+    @SqlQuery("SELECT * FROM v_work_orders ORDER BY received_at DESC, id DESC")
     List<WorkOrder> findAll();
 
-    @SqlQuery("SELECT * FROM v_work_orders WHERE customer_id = :customerId ORDER BY received_at DESC")
+    @SqlQuery("SELECT * FROM v_work_orders WHERE customer_id = :customerId ORDER BY received_at DESC, id DESC")
     List<WorkOrder> findByCustomerId(@Bind("customerId") Long customerId);
 
-    @SqlQuery("SELECT * FROM v_work_orders WHERE device_id = :deviceId ORDER BY received_at DESC")
+    @SqlQuery("SELECT * FROM v_work_orders WHERE device_id = :deviceId ORDER BY received_at DESC, id DESC")
     List<WorkOrder> findByDeviceId(@Bind("deviceId") Long deviceId);
 
     @SqlQuery("SELECT DISTINCT wo.* FROM v_work_orders wo " +
             "INNER JOIN work_order_items woi ON woi.service_id = wo.id " +
-            "WHERE woi.part_id = :partId ORDER BY wo.received_at DESC")
+            "WHERE woi.part_id = :partId ORDER BY wo.received_at DESC, wo.id DESC")
     List<WorkOrder> findByPartId(@Bind("partId") Long partId);
 
-    @SqlQuery("SELECT * FROM v_work_orders WHERE service_status IN (<statuses>) ORDER BY received_at DESC")
+    @SqlQuery("SELECT * FROM v_work_orders WHERE service_status IN (<statuses>) ORDER BY received_at DESC, id DESC")
     List<WorkOrder> findByStatuses(@BindList("statuses") List<ServiceStatus> statuses);
 
-    @SqlQuery("SELECT * FROM v_work_orders WHERE service_status NOT IN (<statuses>) ORDER BY received_at DESC")
+    @SqlQuery("SELECT * FROM v_work_orders WHERE service_status NOT IN (<statuses>) ORDER BY received_at DESC, id DESC")
     List<WorkOrder> findByStatusesExcluded(@BindList("statuses") List<ServiceStatus> statuses);
 
     // Arama alanı sadece şikayet/notlarla sınırlı DEĞİL: müşteri adı/telefonu, cihaz marka/model/seri no
@@ -97,47 +97,47 @@ public interface WorkOrderRepository extends SqlObject {
             "OR EXISTS (SELECT 1 FROM work_order_notes sn WHERE sn.service_id = s.id AND LOWER(sn.note) LIKE LOWER(:search))" +
             ") ";
 
-    @SqlQuery(SEARCH_SELECT + SEARCH_FROM + SEARCH_WHERE + "ORDER BY s.received_at DESC")
+    @SqlQuery(SEARCH_SELECT + SEARCH_FROM + SEARCH_WHERE + "ORDER BY s.received_at DESC, s.id DESC")
     List<WorkOrder> search(@Bind("search") String searchTerm);
 
     // =========================================================================
     // SAYFALAMA (LIMIT/OFFSET) — DB-tabanlı liste ekranları ve dashboard için
     // =========================================================================
 
-    @SqlQuery("SELECT * FROM v_work_orders ORDER BY received_at DESC LIMIT :limit OFFSET :offset")
+    @SqlQuery("SELECT * FROM v_work_orders ORDER BY received_at DESC, id DESC LIMIT :limit OFFSET :offset")
     List<WorkOrder> findAllPaged(@Bind("limit") int limit, @Bind("offset") int offset);
 
     @SqlQuery("SELECT COUNT(*) FROM work_orders")
     long countAll();
 
-    @SqlQuery(SEARCH_SELECT + SEARCH_FROM + SEARCH_WHERE + "ORDER BY s.received_at DESC LIMIT :limit OFFSET :offset")
+    @SqlQuery(SEARCH_SELECT + SEARCH_FROM + SEARCH_WHERE + "ORDER BY s.received_at DESC, s.id DESC LIMIT :limit OFFSET :offset")
     List<WorkOrder> searchPaged(@Bind("search") String searchTerm, @Bind("limit") int limit, @Bind("offset") int offset);
 
     @SqlQuery("SELECT COUNT(*) " + SEARCH_FROM + SEARCH_WHERE)
     long countSearch(@Bind("search") String searchTerm);
 
-    @SqlQuery(SEARCH_SELECT + SEARCH_FROM + SEARCH_WHERE + "AND s.service_status IN (<statuses>) ORDER BY s.received_at DESC LIMIT :limit OFFSET :offset")
+    @SqlQuery(SEARCH_SELECT + SEARCH_FROM + SEARCH_WHERE + "AND s.service_status IN (<statuses>) ORDER BY s.received_at DESC, s.id DESC LIMIT :limit OFFSET :offset")
     List<WorkOrder> searchPagedByStatuses(@Bind("search") String searchTerm, @BindList("statuses") List<ServiceStatus> statuses,
                                           @Bind("limit") int limit, @Bind("offset") int offset);
 
     @SqlQuery("SELECT COUNT(*) " + SEARCH_FROM + SEARCH_WHERE + "AND s.service_status IN (<statuses>)")
     long countSearchByStatuses(@Bind("search") String searchTerm, @BindList("statuses") List<ServiceStatus> statuses);
 
-    @SqlQuery(SEARCH_SELECT + SEARCH_FROM + SEARCH_WHERE + "AND s.service_status NOT IN (<statuses>) ORDER BY s.received_at DESC LIMIT :limit OFFSET :offset")
+    @SqlQuery(SEARCH_SELECT + SEARCH_FROM + SEARCH_WHERE + "AND s.service_status NOT IN (<statuses>) ORDER BY s.received_at DESC, s.id DESC LIMIT :limit OFFSET :offset")
     List<WorkOrder> searchPagedByStatusesExcluded(@Bind("search") String searchTerm, @BindList("statuses") List<ServiceStatus> statuses,
                                                    @Bind("limit") int limit, @Bind("offset") int offset);
 
     @SqlQuery("SELECT COUNT(*) " + SEARCH_FROM + SEARCH_WHERE + "AND s.service_status NOT IN (<statuses>)")
     long countSearchByStatusesExcluded(@Bind("search") String searchTerm, @BindList("statuses") List<ServiceStatus> statuses);
 
-    @SqlQuery("SELECT * FROM v_work_orders WHERE service_status IN (<statuses>) ORDER BY received_at DESC LIMIT :limit OFFSET :offset")
+    @SqlQuery("SELECT * FROM v_work_orders WHERE service_status IN (<statuses>) ORDER BY received_at DESC, id DESC LIMIT :limit OFFSET :offset")
     List<WorkOrder> findByStatusesPaged(@BindList("statuses") List<ServiceStatus> statuses,
                                         @Bind("limit") int limit, @Bind("offset") int offset);
 
     @SqlQuery("SELECT COUNT(*) FROM work_orders WHERE service_status IN (<statuses>)")
     long countByStatuses(@BindList("statuses") List<ServiceStatus> statuses);
 
-    @SqlQuery("SELECT * FROM v_work_orders WHERE service_status NOT IN (<statuses>) ORDER BY received_at DESC LIMIT :limit OFFSET :offset")
+    @SqlQuery("SELECT * FROM v_work_orders WHERE service_status NOT IN (<statuses>) ORDER BY received_at DESC, id DESC LIMIT :limit OFFSET :offset")
     List<WorkOrder> findByStatusesExcludedPaged(@BindList("statuses") List<ServiceStatus> statuses,
                                                  @Bind("limit") int limit, @Bind("offset") int offset);
 
@@ -159,7 +159,7 @@ public interface WorkOrderRepository extends SqlObject {
     @SqlQuery("SELECT wo.* FROM v_work_orders wo " +
             "JOIN v_document_balances vb ON vb.document_type = 'WORK_ORDER' AND vb.document_id = wo.id " +
             "WHERE vb.remaining_amount > 0 " +
-            "ORDER BY wo.received_at DESC LIMIT :limit OFFSET :offset")
+            "ORDER BY wo.received_at DESC, wo.id DESC LIMIT :limit OFFSET :offset")
     List<WorkOrder> findWithDebtPaged(@Bind("limit") int limit, @Bind("offset") int offset);
 
     @SqlQuery("SELECT COUNT(*) FROM work_orders wo " +
@@ -176,7 +176,7 @@ public interface WorkOrderRepository extends SqlObject {
     /** Servis listesinin sıralama seçenekleri; SQL parçası sabittir, kullanıcıdan gelmez. */
     enum Sort {
         NEWEST("s.received_at DESC"),
-        OLDEST("s.received_at ASC"),
+        OLDEST("s.received_at ASC, s.id ASC"),
         LONGEST_IN_STATUS("COALESCE(s.status_changed_at, s.received_at) ASC"),
         RECENT_ACTIVITY("COALESCE(s.status_changed_at, s.updated_at, s.received_at) DESC"),
         REMAINING_DESC("(SELECT COALESCE(vb.remaining_amount, 0) FROM v_document_balances vb "
@@ -230,7 +230,7 @@ public interface WorkOrderRepository extends SqlObject {
         params.put("limit", pageSize);
         params.put("offset", (page - 1) * pageSize);
 
-        String listSql = SEARCH_SELECT + from + whereClause + " ORDER BY " + (sort != null ? sort : Sort.NEWEST).orderBy + " LIMIT :limit OFFSET :offset";
+        String listSql = SEARCH_SELECT + from + whereClause + " ORDER BY " + (sort != null ? sort : Sort.NEWEST).orderBy + ", s.id DESC LIMIT :limit OFFSET :offset";
         String countSql = "SELECT COUNT(*) " + from + whereClause;
 
         List<WorkOrder> items = getHandle().createQuery(listSql).bindMap(params).map(BeanMapper.of(WorkOrder.class)).list();

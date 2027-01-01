@@ -20,11 +20,13 @@ public class MainForm extends JPanel {
     }
 
     private void init() {
-        setLayout(new MigLayout("fillx,wrap,insets 0,gap 0,hidemode 3", "[fill]", "[][][][fill,grow][]"));
+        // Büyüyen satır sıra numarasıyla değil bileşen kısıtıyla (push, grow) verilir: lisans bandı
+        // gizliyken hidemode 3 hücre kaplamaz, satır indeksleri kayar ve sayfa tercih yüksekliğinde kalırdı.
+        setLayout(new MigLayout("fill,wrap,insets 0,gap 0,hidemode 3", "[fill,grow]", ""));
         add(createHeader());
         add(createRefreshLine(), "height 3!");
         add(new LicenseBanner(Servicio.getInstance().getLicenseManager()));
-        add(createMain());
+        add(createMain(), "push, grow");
         add(new JSeparator(), "height 2!");
         add(createFooter());
     }

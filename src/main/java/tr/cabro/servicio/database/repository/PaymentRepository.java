@@ -36,21 +36,21 @@ public interface PaymentRepository {
     Optional<Payment> findById(@Bind("id") Long id);
 
     @SqlQuery("SELECT id, customer_id, amount, payment_type, note, payment_date, created_at FROM payments " +
-            "WHERE customer_id = :customerId ORDER BY payment_date DESC")
+            "WHERE customer_id = :customerId ORDER BY payment_date DESC, id DESC")
     List<Payment> findByCustomerId(@Bind("customerId") Long customerId);
 
     // Bir belgeye (iş emri/satış) tahsis edilmiş ödemeler — WorkOrderPaymentsPanel'in bugünkü
     // "bu ödeme sadece bu iş emrine ait" akışı için (1 payment = 1 allocation varsayımıyla).
     @SqlQuery("SELECT p.id, p.customer_id, p.amount, p.payment_type, p.note, p.payment_date, p.created_at " +
             "FROM payments p JOIN payment_allocations pa ON pa.payment_id = p.id " +
-            "WHERE pa.target_type = :targetType AND pa.target_id = :targetId ORDER BY p.payment_date ASC")
+            "WHERE pa.target_type = :targetType AND pa.target_id = :targetId ORDER BY p.payment_date ASC, p.id ASC")
     List<Payment> findByTarget(@Bind("targetType") AllocationTargetType targetType, @Bind("targetId") Long targetId);
 
     // findByTarget'ın liste ekranları için toplu sürümü; her satır hangi belgeye ait olduğunu taşır.
     @RegisterBeanMapper(TargetPayment.class)
     @SqlQuery("SELECT pa.target_id, p.id, p.customer_id, p.amount, p.payment_type, p.note, p.payment_date, p.created_at " +
             "FROM payments p JOIN payment_allocations pa ON pa.payment_id = p.id " +
-            "WHERE pa.target_type = :targetType AND pa.target_id IN (<targetIds>) ORDER BY p.payment_date ASC")
+            "WHERE pa.target_type = :targetType AND pa.target_id IN (<targetIds>) ORDER BY p.payment_date ASC, p.id ASC")
     List<TargetPayment> findByTargets(@Bind("targetType") AllocationTargetType targetType,
                                       @BindList("targetIds") List<Long> targetIds);
 

@@ -85,7 +85,7 @@ public interface SupplierRepository extends SqlObject {
         params.put("offset", (page - 1) * pageSize);
 
         String listSql = "SELECT id, name, business_name, tax_number, tax_office, email, phone, address, note, role, is_deleted, created_at, updated_at FROM suppliers " +
-                whereClause + " ORDER BY " + SORTS.getOrDefault(sortKey == null ? "NEWEST" : sortKey, SORTS.get("NEWEST")) + " LIMIT :limit OFFSET :offset";
+                whereClause + " ORDER BY " + SORTS.getOrDefault(sortKey == null ? "NEWEST" : sortKey, SORTS.get("NEWEST")) + ", id DESC LIMIT :limit OFFSET :offset";
         String countSql = "SELECT COUNT(*) FROM suppliers " + whereClause;
 
         List<Supplier> items = getHandle().createQuery(listSql).bindMap(params).map(BeanMapper.of(Supplier.class)).list();

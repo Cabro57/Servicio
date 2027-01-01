@@ -74,7 +74,7 @@ public interface PartRepository extends SqlObject {
     @SqlQuery("SELECT id, barcode, name, category_id, model_compatibility, supplier_id, " +
             "purchase_price, sale_price, purchase_currency, purchase_price_original, sale_currency, sale_price_original, " +
             "stock_quantity, min_stock_level, description, " +
-            "is_deleted, created_at, updated_at FROM parts WHERE is_deleted = 0 ORDER BY created_at DESC")
+            "is_deleted, created_at, updated_at FROM parts WHERE is_deleted = 0 ORDER BY created_at DESC, id DESC")
     List<Part> findAll();
 
     @SqlQuery("SELECT id, barcode, name, category_id, model_compatibility, supplier_id, " +
@@ -115,7 +115,7 @@ public interface PartRepository extends SqlObject {
             "purchase_price, sale_price, purchase_currency, purchase_price_original, sale_currency, sale_price_original, " +
             "stock_quantity, min_stock_level, description, " +
             "is_deleted, created_at, updated_at FROM parts WHERE is_deleted = 0 " +
-            "ORDER BY created_at DESC LIMIT :limit OFFSET :offset")
+            "ORDER BY created_at DESC, id DESC LIMIT :limit OFFSET :offset")
     List<Part> findAllPaged(@Bind("limit") int limit, @Bind("offset") int offset);
 
     @SqlQuery("SELECT COUNT(*) FROM parts WHERE is_deleted = 0")
@@ -168,7 +168,7 @@ public interface PartRepository extends SqlObject {
         // Sıralama seçilmediyse: aramada ada göre, aksi halde en yeni önce (eski davranış).
         String order = sortKey != null && SORTS.containsKey(sortKey) ? " ORDER BY " + SORTS.get(sortKey)
                 : searching ? " ORDER BY p.name" : " ORDER BY p.created_at DESC";
-        String listSql = SEARCH_SELECT + SEARCH_FROM + whereClause + order + " LIMIT :limit OFFSET :offset";
+        String listSql = SEARCH_SELECT + SEARCH_FROM + whereClause + order + ", p.id DESC LIMIT :limit OFFSET :offset";
         String countSql = "SELECT COUNT(*) " + SEARCH_FROM + whereClause;
 
         java.util.List<Part> items = getHandle().createQuery(listSql).bindMap(params).mapToBean(Part.class).list();

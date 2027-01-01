@@ -76,7 +76,7 @@ public interface CustomerRepository extends SqlObject {
     @SqlQuery("SELECT id, customer_type AS type, business_name, first_name, last_name, identity_no, tax_number, tax_office, phone_number_1, phone_number_2, email, address, note, is_problematic AS problematic, created_at, updated_at FROM customers WHERE id IN (<ids>) AND is_deleted = 0")
     List<Customer> findByIds(@BindList("ids") List<Long> ids);
 
-    @SqlQuery("SELECT id, customer_type AS type, business_name, first_name, last_name, identity_no, tax_number, tax_office, phone_number_1, phone_number_2, email, address, note, is_problematic AS problematic, created_at, updated_at FROM customers WHERE is_deleted = 0 ORDER BY created_at DESC")
+    @SqlQuery("SELECT id, customer_type AS type, business_name, first_name, last_name, identity_no, tax_number, tax_office, phone_number_1, phone_number_2, email, address, note, is_problematic AS problematic, created_at, updated_at FROM customers WHERE is_deleted = 0 ORDER BY created_at DESC, id DESC")
     List<Customer> findAll();
 
     @SqlQuery("SELECT " +
@@ -94,21 +94,21 @@ public interface CustomerRepository extends SqlObject {
             "c.id, c.customer_type, c.business_name, c.first_name, c.last_name, " +
             "c.identity_no, c.tax_number, c.tax_office, c.phone_number_1, c.phone_number_2, " +
             "c.email, c.address, c.note, c.is_problematic, c.created_at, c.updated_at " +
-            "ORDER BY c.created_at DESC")
+            "ORDER BY c.created_at DESC, c.id DESC")
     @UseRowMapper(CustomerTableMapper.class)
     List<Customer> findAllTable();
 
     @SqlQuery("SELECT id, customer_type AS type, business_name, first_name, last_name, identity_no, tax_number, tax_office, phone_number_1, phone_number_2, email, address, note, is_problematic AS problematic, created_at, updated_at FROM customers WHERE is_deleted = 0 AND " +
             "(LOWER(first_name) LIKE LOWER(:search) OR LOWER(last_name) LIKE LOWER(:search) OR LOWER(business_name) LIKE LOWER(:search) OR " +
             "LOWER(phone_number_1) LIKE LOWER(:search) OR LOWER(identity_no) LIKE LOWER(:search)) " +
-            "ORDER BY created_at DESC")
+            "ORDER BY created_at DESC, id DESC")
     List<Customer> search(@Bind("search") String searchTerm);
 
     // Müşteri formundaki "bu numara başka müşteride kayıtlı" uyarısı için. Numaralar kayıtta E.164'e
     // normalize edildiğinden eşitlik karşılaştırması yeterli; düzenlenen müşterinin kendisi hariç tutulur.
     @SqlQuery("SELECT id, customer_type AS type, business_name, first_name, last_name, identity_no, tax_number, tax_office, phone_number_1, phone_number_2, email, address, note, is_problematic AS problematic, created_at, updated_at FROM customers " +
             "WHERE is_deleted = 0 AND id <> :excludeId AND (phone_number_1 = :phone OR phone_number_2 = :phone) " +
-            "ORDER BY created_at DESC LIMIT 1")
+            "ORDER BY created_at DESC, id DESC LIMIT 1")
     Optional<Customer> findOtherByPhone(@Bind("phone") String phone, @Bind("excludeId") long excludeId);
 
     // =========================================================================
@@ -154,7 +154,7 @@ public interface CustomerRepository extends SqlObject {
                 " GROUP BY c.id, c.customer_type, c.business_name, c.first_name, c.last_name, c.identity_no, " +
                 "c.tax_number, c.tax_office, c.phone_number_1, c.phone_number_2, c.email, c.address, c.note, " +
                 "c.is_problematic, c.created_at, c.updated_at " +
-                "ORDER BY " + SORTS.getOrDefault(sortKey == null ? "NEWEST" : sortKey, SORTS.get("NEWEST")) + " LIMIT :limit OFFSET :offset";
+                "ORDER BY " + SORTS.getOrDefault(sortKey == null ? "NEWEST" : sortKey, SORTS.get("NEWEST")) + ", c.id DESC LIMIT :limit OFFSET :offset";
 
         String countSql = "SELECT COUNT(*) FROM customers c " + whereClause;
 

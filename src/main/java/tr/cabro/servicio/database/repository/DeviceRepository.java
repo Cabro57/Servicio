@@ -71,20 +71,20 @@ public interface DeviceRepository extends SqlObject {
      */
     @SqlQuery(BASE_SELECT + "WHERE substr(d.serial_no, 1, 8) = :tac AND length(d.serial_no) = 15 " +
             "AND d.is_deleted = 0 AND d.model IS NOT NULL AND TRIM(d.model) <> '' " +
-            "ORDER BY d.created_at DESC LIMIT 1")
+            "ORDER BY d.created_at DESC, d.id DESC LIMIT 1")
     Optional<Device> findLatestByTac(@Bind("tac") String tac);
 
-    @SqlQuery(BASE_SELECT + "ORDER BY d.created_at DESC")
+    @SqlQuery(BASE_SELECT + "ORDER BY d.created_at DESC, d.id DESC")
     List<Device> findAll();
 
     @SqlQuery(BASE_SELECT + "WHERE LOWER(db.name) LIKE LOWER(:search) OR LOWER(d.model) LIKE LOWER(:search) OR LOWER(d.serial_no) LIKE LOWER(:search) " +
-            "ORDER BY d.created_at DESC")
+            "ORDER BY d.created_at DESC, d.id DESC")
     List<Device> search(@Bind("search") String searchTerm);
 
     // Bir müşterinin daha önce servise getirdiği cihazlar — devices tablosunda customer_id yok,
     // ilişki work_orders üzerinden kuruluyor (bkz. V7 migration notu).
     @SqlQuery(BASE_SELECT + "WHERE d.id IN (SELECT wo.device_id FROM work_orders wo WHERE wo.customer_id = :customerId) " +
-            "AND d.is_deleted = 0 ORDER BY d.created_at DESC")
+            "AND d.is_deleted = 0 ORDER BY d.created_at DESC, d.id DESC")
     List<Device> findByCustomerId(@Bind("customerId") Long customerId);
 
     // =========================================================================

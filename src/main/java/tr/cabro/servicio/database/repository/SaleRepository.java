@@ -36,16 +36,16 @@ public interface SaleRepository extends SqlObject {
     @SqlQuery("SELECT " + COLUMNS + "FROM sales WHERE id = :id AND is_deleted = 0")
     Optional<Sale> findById(@Bind("id") Long id);
 
-    @SqlQuery("SELECT " + COLUMNS + "FROM sales WHERE is_deleted = 0 ORDER BY sale_date DESC")
+    @SqlQuery("SELECT " + COLUMNS + "FROM sales WHERE is_deleted = 0 ORDER BY sale_date DESC, id DESC")
     List<Sale> findAll();
 
-    @SqlQuery("SELECT " + COLUMNS + "FROM sales WHERE is_deleted = 0 ORDER BY sale_date DESC LIMIT :limit OFFSET :offset")
+    @SqlQuery("SELECT " + COLUMNS + "FROM sales WHERE is_deleted = 0 ORDER BY sale_date DESC, id DESC LIMIT :limit OFFSET :offset")
     List<Sale> findAllPaged(@Bind("limit") int limit, @Bind("offset") int offset);
 
     @SqlQuery("SELECT COUNT(*) FROM sales WHERE is_deleted = 0")
     long countAll();
 
-    @SqlQuery("SELECT " + COLUMNS + "FROM sales WHERE customer_id = :customerId AND is_deleted = 0 ORDER BY sale_date DESC")
+    @SqlQuery("SELECT " + COLUMNS + "FROM sales WHERE customer_id = :customerId AND is_deleted = 0 ORDER BY sale_date DESC, id DESC")
     List<Sale> findByCustomerId(@Bind("customerId") Long customerId);
 
     @SqlQuery("SELECT " + COLUMNS + "FROM sales WHERE parent_sale_id = :parentSaleId AND is_deleted = 0")
@@ -59,7 +59,7 @@ public interface SaleRepository extends SqlObject {
             "LOWER(CAST(s.id AS TEXT)) LIKE LOWER(:search) OR LOWER(c.first_name) LIKE LOWER(:search) OR LOWER(c.last_name) LIKE LOWER(:search) " +
             "OR LOWER(c.business_name) LIKE LOWER(:search) OR LOWER(c.phone_number_1) LIKE LOWER(:search)) ";
 
-    @SqlQuery(SEARCH_SELECT + SEARCH_FROM + SEARCH_WHERE + "ORDER BY s.sale_date DESC LIMIT :limit OFFSET :offset")
+    @SqlQuery(SEARCH_SELECT + SEARCH_FROM + SEARCH_WHERE + "ORDER BY s.sale_date DESC, s.id DESC LIMIT :limit OFFSET :offset")
     List<Sale> searchPaged(@Bind("search") String searchTerm, @Bind("limit") int limit, @Bind("offset") int offset);
 
     @SqlQuery("SELECT COUNT(*) " + SEARCH_FROM + SEARCH_WHERE)
@@ -99,7 +99,7 @@ public interface SaleRepository extends SqlObject {
         params.put("offset", (page - 1) * pageSize);
 
         List<Sale> items = getHandle().createQuery(SEARCH_SELECT + SEARCH_FROM + whereClause
-                        + " ORDER BY " + SORTS.getOrDefault(sortKey == null ? "NEWEST" : sortKey, SORTS.get("NEWEST")) + " LIMIT :limit OFFSET :offset")
+                        + " ORDER BY " + SORTS.getOrDefault(sortKey == null ? "NEWEST" : sortKey, SORTS.get("NEWEST")) + ", s.id DESC LIMIT :limit OFFSET :offset")
                 .bindMap(params).mapToBean(Sale.class).list();
         long total = getHandle().createQuery("SELECT COUNT(*) " + SEARCH_FROM + whereClause)
                 .bindMap(countParams).mapTo(Long.class).one();

@@ -21,11 +21,11 @@ public interface ServiceNoteRepository {
     Long insert(@BindBean WorkOrderNote note);
 
     // Bir servise ait tüm notları kronolojik olarak (en yeni en üstte) getirir
-    @SqlQuery("SELECT * FROM work_order_notes WHERE service_id = :serviceId ORDER BY created_at DESC")
+    @SqlQuery("SELECT * FROM work_order_notes WHERE service_id = :serviceId ORDER BY created_at DESC, id DESC")
     List<WorkOrderNote> findByServiceId(@Bind("serviceId") Long serviceId);
 
     // Liste ekranlarında her servis için ayrı sorgu atmamak için toplu sürüm.
-    @SqlQuery("SELECT * FROM work_order_notes WHERE service_id IN (<serviceIds>) ORDER BY created_at DESC")
+    @SqlQuery("SELECT * FROM work_order_notes WHERE service_id IN (<serviceIds>) ORDER BY created_at DESC, id DESC")
     List<WorkOrderNote> findByServiceIds(@BindList("serviceIds") List<Long> serviceIds);
 
     @SqlQuery("SELECT service_id FROM work_order_notes WHERE id = :id")

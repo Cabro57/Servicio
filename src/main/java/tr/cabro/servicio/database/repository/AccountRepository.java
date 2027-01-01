@@ -31,7 +31,7 @@ public interface AccountRepository extends SqlObject {
 
     @RegisterBeanMapper(CustomerBalanceDto.class)
     @SqlQuery("SELECT customer_id, total_debt, total_paid, balance FROM v_customer_balances " +
-            "WHERE balance > 0 ORDER BY balance DESC LIMIT :limit OFFSET :offset")
+            "WHERE balance > 0 ORDER BY balance DESC, customer_id DESC LIMIT :limit OFFSET :offset")
     List<CustomerBalanceDto> findCustomersWithBalancePaged(@Bind("limit") int limit, @Bind("offset") int offset);
 
     @SqlQuery("SELECT COUNT(*) FROM v_customer_balances WHERE balance > 0")
@@ -87,7 +87,7 @@ public interface AccountRepository extends SqlObject {
         params.put("offset", (page - 1) * pageSize);
 
         List<CustomerBalanceDto> items = getHandle().createQuery(SEARCH_SELECT + SEARCH_FROM + whereClause
-                        + " ORDER BY " + SORTS.getOrDefault(sortKey == null ? "NEWEST" : sortKey, SORTS.get("NEWEST")) + " LIMIT :limit OFFSET :offset")
+                        + " ORDER BY " + SORTS.getOrDefault(sortKey == null ? "NEWEST" : sortKey, SORTS.get("NEWEST")) + ", c.id DESC LIMIT :limit OFFSET :offset")
                 .bindMap(params).mapToBean(CustomerBalanceDto.class).list();
         long total = getHandle().createQuery("SELECT COUNT(*) " + SEARCH_FROM + whereClause)
                 .bindMap(countParams).mapTo(Long.class).one();

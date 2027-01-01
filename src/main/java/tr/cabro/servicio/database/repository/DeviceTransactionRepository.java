@@ -76,7 +76,7 @@ public interface DeviceTransactionRepository extends SqlObject {
 
     // Şu an stokta olan cihazlar: en son transaction'ı PURCHASE olanlar.
     @SqlQuery(BASE_SELECT + "WHERE tr.is_deleted = 0 AND tr.type = 'PURCHASE' AND " + LATEST_PER_DEVICE +
-            "ORDER BY tr.transaction_date DESC")
+            "ORDER BY tr.transaction_date DESC, tr.id DESC")
     List<DeviceTransaction> findCurrentStockDevices();
 
     // Bir cihazın en son transaction'ı — SALE eklenmeden önce "zaten stokta mı" kontrolü için.
@@ -94,7 +94,7 @@ public interface DeviceTransactionRepository extends SqlObject {
     }
 
     /** Sıralama anahtarları ({@link #SORTS}) sabit bir beyaz listedir; SQL parçası kullanıcıdan gelmez. */
-    java.util.Map<String, String> SORTS = java.util.Map.of("NEWEST", "tr.transaction_date DESC, tr.id DESC", "OLDEST", "tr.transaction_date ASC, tr.id ASC", "PRICE", "tr.price DESC", "NAME", "d.model COLLATE NOCASE ASC");
+    java.util.Map<String, String> SORTS = java.util.Map.of("NEWEST", "tr.transaction_date DESC, tr.id DESC", "OLDEST", "tr.transaction_date ASC, tr.id ASC", "PRICE", "tr.price DESC, tr.id DESC", "NAME", "d.model COLLATE NOCASE ASC, tr.id DESC");
 
     default PageResult<DeviceTransaction> searchFilteredPaged(String searchTerm, Map<String, ColumnFilterValue> filters,
                                                                 boolean onlyInStock, int page, int pageSize, String sortKey) {
